@@ -33,10 +33,10 @@ SLOT_SELECTED = (200, 200, 200)
 SLOT_WARNING = (200, 50, 0)
 
 # Velocidades
-SPEED_SLOW = 3.5
-SPEED_WALK = 7.5
-SPEED_RUN = 13.0
-TRANSITION_SPEED = 8 
+SPEED_SLOW = 4.0
+SPEED_WALK = 9.5
+SPEED_RUN = 15.0
+TRANSITION_SPEED = 9 
 
 # Estados del Juego
 STATE_BOOT = "boot"             # Secuencia de carga

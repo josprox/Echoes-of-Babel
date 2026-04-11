@@ -31,8 +31,8 @@ _GRAMMAR_TOKENS = [
     "avanzar", "escuchar", "silencio",
     "izquierda", "derecha", "arriba", "abajo",
     "caminar", "correr", "corre", "parar", "lento", "quieto", "espera", "alto",
-    "atras", "atrás", "despacio", "rapido",
-    "izq", "der", "arrib", "abaj",
+    "atras", "atras", "despacio", "rapido",
+    "izquierda", "derecha", "arriba", "abajo", "norte", "sur", "este", "oeste",
     "pie", "eco", "gritar", "grito", "pulso", "fuego", "luz", "menu", "salir", "guardar", "siguiente",
     "sombra", "cero",
 ]
@@ -45,10 +45,10 @@ _VOICE_NORM = {
     "rapido": "correr",
     "corre": "correr",
     "despacio": "lento",
-    "izq": "izquierda",
-    "der": "derecha",
-    "arrib": "arriba",
-    "abaj": "abajo",
+    "norte": "arriba",
+    "sur": "abajo",
+    "este": "derecha",
+    "oeste": "izquierda",
 }
 
 
@@ -98,7 +98,7 @@ class BaseLevelScene(Scene):
     LORE_LOGS         = []   # [{"x", "y", "title", "lines": [str,...]}]
     OYENTE_DETECTION  = False  # True → hostiles detectan al jugador por sonido/movimiento
     ROOMS_DEF        = []   # [(x,y,w,h)] — áreas de suelo/habitación (visual)
-    WALLS_DEF        = []   # [(x,y,w,h)] — bloques sólidos (visuales + colisión)
+    WALLS_DEF        = []   # [(x,y,h,w)] — bloques sólidos (visuales + colisión)
     ROOM_FLOOR_COLOR = None # None = auto-derivado del BG_COLOR
     WALL_BLOCK_COLOR = None # None = auto-derivado del THEME_COLOR
     LEVEL_STATE      = config.STATE_LEVEL_1   # Estado de escena de este nivel (sobreescribir)
@@ -399,23 +399,27 @@ class BaseLevelScene(Scene):
             self.player.turn_around()
             self._resync_voice_heading()
 
-        # Movimiento en cuadrícula (cancela crucero por voz)
-        elif cmd == "arriba":
-            self.voice_move_forward = False
+        # Movimiento cardinal (Crucero Persistente)
+        elif cmd in ("arriba", "norte"):
+            self.voice_move_forward = True
             self.voice_move_backward = False
-            self.player.set_direction(0, -1)
-        elif cmd == "abajo":
-            self.voice_move_forward = False
+            self.player.set_facing(0, -1)
+            self._resync_voice_heading()
+        elif cmd in ("abajo", "sur"):
+            self.voice_move_forward = True
             self.voice_move_backward = False
-            self.player.set_direction(0,  1)
-        elif cmd == "derecha":
-            self.voice_move_forward = False
+            self.player.set_facing(0, 1)
+            self._resync_voice_heading()
+        elif cmd in ("derecha", "este"):
+            self.voice_move_forward = True
             self.voice_move_backward = False
-            self.player.set_direction(1,  0)
-        elif cmd == "izquierda":
-            self.voice_move_forward = False
+            self.player.set_facing(1, 0)
+            self._resync_voice_heading()
+        elif cmd in ("izquierda", "oeste"):
+            self.voice_move_forward = True
             self.voice_move_backward = False
-            self.player.set_direction(-1, 0)
+            self.player.set_facing(-1, 0)
+            self._resync_voice_heading()
 
         # Crucero: sigue avanzando / retrocediendo hasta PARAR o teclas
         elif cmd in ("avanzar", "adelante", "continuar", "seguir"):
@@ -607,19 +611,62 @@ class BaseLevelScene(Scene):
         if self.saving_timer > 0: self.saving_timer -= 1
         if self.intro_timer   > 0: self.intro_timer  -= 1
 
-        # Mover jugador (con colisión de paredes)
+        # Mover jugador (con colisión de paredes y deslizamiento ROBUSTO)
         prev_x, prev_y = self.player.x, self.player.y
-        self.player.update()
-        # Re-clamp al tamaño real del nivel (entities.py usa config.WORLD_WIDTH global)
-        self.player.x = max(50, min(self.player.x, self.world_width  - 50))
-        self.player.y = max(50, min(self.player.y, self.world_height - 50))
-        if self.wall_rects:
-            phit = pygame.Rect(int(self.player.x) - 14, int(self.player.y) - 14, 28, 28)
-            for wall in self.wall_rects:
-                if phit.colliderect(wall):
-                    self.player.x = prev_x
-                    self.player.y = prev_y
-                    break
+        ph_w, ph_h = 30, 30 # Hitbox un poco más ancha para evitar ghosting
+        hw, hh = ph_w // 2, ph_h // 2
+
+        # 1. Intentar mover en X
+        new_x = self.player.x + self.player.vx * (config.SPEED_RUN if self.player.speed_mode == "correr" else (config.SPEED_SLOW if self.player.speed_mode == "lento" else config.SPEED_WALK))
+        new_x = max(hw + 5, min(new_x, self.world_width - hw - 5))
+        
+        # Validar suelo (entorno)
+        on_floor = False
+        for room in self.room_rects:
+            if room.collidepoint(new_x, self.player.y):
+                on_floor = True
+                break
+        
+        if on_floor:
+            # Validar paredes (objetos)
+            hit = False
+            if self.wall_rects:
+                phit = pygame.Rect(int(new_x) - hw, int(self.player.y) - hh, ph_w, ph_h)
+                for wall in self.wall_rects:
+                    if phit.colliderect(wall):
+                        hit = True
+                        break
+            if not hit:
+                self.player.x = new_x
+
+        # 2. Intentar mover en Y
+        new_y = self.player.y + self.player.vy * (config.SPEED_RUN if self.player.speed_mode == "correr" else (config.SPEED_SLOW if self.player.speed_mode == "lento" else config.SPEED_WALK))
+        new_y = max(hh + 5, min(new_y, self.world_height - hh - 5))
+        
+        # Validar suelo (entorno)
+        on_floor = False
+        for room in self.room_rects:
+            if room.collidepoint(self.player.x, new_y):
+                on_floor = True
+                break
+        
+        if on_floor:
+            # Validar paredes (objetos)
+            hit = False
+            if self.wall_rects:
+                phit = pygame.Rect(int(self.player.x) - hw, int(new_y) - hh, ph_w, ph_h)
+                for wall in self.wall_rects:
+                    if phit.colliderect(wall):
+                        hit = True
+                        break
+            if not hit:
+                self.player.y = new_y
+
+        # Actualizar timers de animación y rastro (sin re-mover)
+        # Note: we bypass self.player.update() because we did the movement here to handle sliding
+        self.player.pulse_timer += 0.1
+        if self.player.is_moving:
+            self.player.anim_timer += 1
 
         # --- Lógica de Muerte / Reintento ---
         if self.player.hp <= 0:

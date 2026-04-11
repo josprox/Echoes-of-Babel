@@ -44,6 +44,10 @@ class Player:
             self.facing_y = dy
         self.is_moving = True
 
+    def set_facing(self, dx, dy):
+        self.facing_x = dx
+        self.facing_y = dy
+
     def set_speed_mode(self, mode):
         self.speed_mode = mode
         if mode == "correr": self.is_crouching = False
