@@ -378,11 +378,6 @@ class LevelZeroScene(Scene):
                     self.dialogue_queue.clear()
                     self.current_dialogue = None
 
-    def speak(self, text, character):
-        if not pygame.mixer.get_init():
-            return
-            
-        cache_key = f"{character}_generic"
 
     def update(self):
         self.update_fade()
@@ -394,10 +389,10 @@ class LevelZeroScene(Scene):
                 if cmd in ["B", "A", "E", "L"]:
                     if len(self.user_input) < 5:
                         self.user_input += cmd
-                        self.snd_type.play()
+                        if self.snd_type: self.snd_type.play()
                         if self.user_input == "BABEL":
                             self.phase = "DISASTER"
-                            self.snd_scream.play()
+                            if self.snd_scream: self.snd_scream.play()
                 elif cmd == "DEL":
                     if len(self.user_input) > 0:
                         self.user_input = self.user_input[:-1]

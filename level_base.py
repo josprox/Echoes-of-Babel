@@ -32,7 +32,8 @@ _GRAMMAR_TOKENS = [
     "izquierda", "derecha", "arriba", "abajo",
     "caminar", "correr", "corre", "parar", "lento", "quieto", "espera", "alto",
     "atras", "atrás", "despacio", "rapido",
-    "pie", "eco", "fuego", "luz", "menu", "salir", "guardar", "siguiente",
+    "izq", "der", "arrib", "abaj",
+    "pie", "eco", "gritar", "grito", "pulso", "fuego", "luz", "menu", "salir", "guardar", "siguiente",
     "sombra", "cero",
 ]
 _GRAMMAR = json.dumps(_GRAMMAR_TOKENS + ["[unk]"])
@@ -44,6 +45,10 @@ _VOICE_NORM = {
     "rapido": "correr",
     "corre": "correr",
     "despacio": "lento",
+    "izq": "izquierda",
+    "der": "derecha",
+    "arrib": "arriba",
+    "abaj": "abajo",
 }
 
 
@@ -220,11 +225,26 @@ class BaseLevelScene(Scene):
             self.audio_running = True
             threading.Thread(target=self._listener, daemon=True).start()
 
+        # Punto de control inicial
+        self.save_checkpoint()
+
+    def save_checkpoint(self):
+        """Guarda el estado actual como punto de control (Slot 0)."""
+        import database
+        database.save_game(database.CHECKPOINT_SLOT, 
+                          getattr(self, "SAVE_PROGRESS", 0),
+                          self.player.x, self.player.y, self.player.char_type,
+                          hp=100, current_level=self.LEVEL_STATE)
+        self.last_cmd_display = "PUNTO DE CONTROL GUARDADO"
+        self.saving_timer = 90
+
     # ------------------------------------------------------------------ #
     #  Audio                                                               #
     # ------------------------------------------------------------------ #
 
     def _generate_ping_sound(self):
+        if not pygame.mixer.get_init():
+            return None
         sr = 44100
         buf = array.array('h', [0] * (sr // 2))
         for i in range(sr // 2):
@@ -284,6 +304,15 @@ class BaseLevelScene(Scene):
 
     def trigger_echo(self):
         """Ecolocalización: ping de audio 3D + onda visual (funciona aunque no haya entidades)."""
+        if self.echo_sound is None:
+            # Sin mixer: dibujamos la onda visual igualmente
+            col = getattr(self, "pulse_echo_color", None) or self.THEME_COLOR
+            self.pulses.append({
+                "x": self.player.x, "y": self.player.y,
+                "radius": 0, "max_radius": 800,
+                "color": col
+            })
+            return
         if self.ghosts:
             nearest = min(self.ghosts, key=lambda g: math.hypot(
                 g["x"] - self.player.x, g["y"] - self.player.y))
@@ -444,6 +473,23 @@ class BaseLevelScene(Scene):
                 "color": (0, 180, 255), "type": "morph"
             })
 
+        elif cmd in ("gritar", "grito"):
+            # Llama la atención de TODOS los fantasmas cercanos
+            self.active_lore = None # Cerrar lore si grita
+            self.player.noise_timer = 180 # 3 segundos de ruido
+            self.trigger_echo() # Pulso visual
+            self.last_cmd_display = "¡GRITANDO!"
+            # Lógica de atracción para fantasmas
+            for g in self.ghosts:
+                if g["hostile"]:
+                    g["chasing"] = True
+
+        elif cmd == "pulso":
+            # Eco avanzado que dura más e ignora niebla
+            self.trigger_echo()
+            self.pulse_timer = 240 # Efecto visual extendido
+            self.last_cmd_display = "PULSO DE ALTA FRECUENCIA"
+
         elif cmd == "luz":
             self.light_timer = 200
 
@@ -536,9 +582,7 @@ class BaseLevelScene(Scene):
                 elif event.key == pygame.K_RETURN:
                     if self.active_lore is not None:
                         self.active_lore = None
-                    else:
-                        self.audio_running = False
-                        self.change_scene(self.NEXT_STATE)
+                    # ENTER ya NO salta al siguiente nivel — el jugador debe llegar al portal
                 elif event.key == pygame.K_F5:
                     self.execute_command("guardar")
                 elif event.key == pygame.K_ESCAPE:
@@ -577,6 +621,12 @@ class BaseLevelScene(Scene):
                     self.player.y = prev_y
                     break
 
+        # --- Lógica de Muerte / Reintento ---
+        if self.player.hp <= 0:
+            self.audio_running = False
+            self.change_scene(config.STATE_RETRY)
+            return
+
         # Lógica de fantasmas
         for g in self.ghosts:
             # --- Daño de partículas de fuego ---
@@ -613,6 +663,14 @@ class BaseLevelScene(Scene):
                     length = math.hypot(dx, dy) or 1
                     g["x"] += (dx / length) * g["chase_speed"]
                     g["y"] += (dy / length) * g["chase_speed"]
+                elif self.player.noise_timer > 0:
+                    # Si el jugador gritó, los fantasmas van a su sitio
+                    g["chasing"] = True
+                    dx = self.player.x - g["x"]
+                    dy = self.player.y - g["y"]
+                    length = math.hypot(dx, dy) or 1
+                    g["x"] += (dx / length) * g["chase_speed"] * 1.5
+                    g["y"] += (dy / length) * g["chase_speed"] * 1.5
                 else:
                     g["x"] += g["drift_x"]
                     g["y"] += g["drift_y"]

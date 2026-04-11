@@ -170,7 +170,9 @@ class LevelFourScene(Scene):
 
         elif self.phase == "ENDING_SHADOW":
             self.end_timer += 1
-            self.glitch     = min(1.0, self.glitch + 0.005)
+            self.glitch     = min(1.0, self.glitch + 0.008) # Glitch aumenta en final sombra
+            if self.end_timer % 30 == 0:
+                self.pulse += 0.5 # Corazón acelerado
             if self.end_timer > 400:
                 self.audio_running = False
                 self.change_scene(config.STATE_MENU)
@@ -213,6 +215,15 @@ class LevelFourScene(Scene):
             gh = random.randint(2, 12)
             col = (random.randint(100, 255), 0, random.randint(100, 255))
             pygame.draw.rect(self.screen, col, (gx, gy, gw, gh))
+        
+        # Efecto de "Digital Decay"
+        if self.phase in ("CHOICE", "ENDING_SHADOW", "ENDING_ELENA"):
+            for _ in range(int(self.glitch * 10)):
+                area_x = random.randint(0, config.SCREEN_WIDTH - 50)
+                area_y = random.randint(0, config.SCREEN_HEIGHT - 50)
+                # Copiar y desplazar un bloque de la pantalla
+                sub = self.screen.subsurface((area_x, area_y, 40, 40)).copy()
+                self.screen.blit(sub, (area_x + random.randint(-15, 15), area_y + random.randint(-15, 15)))
 
     def draw(self):
         self.screen.fill((2, 0, 6))

@@ -288,6 +288,8 @@ class BootSequence(Scene):
         self.return_sound = self._generate_beep(300, 0.08, 0.3)
 
     def _generate_beep(self, freq, duration, vol):
+        if not pygame.mixer.get_init():
+            return None
         sample_rate = 44100
         n_samples = int(sample_rate * duration)
         buf = array.array('h', [0] * n_samples)
@@ -316,12 +318,12 @@ class BootSequence(Scene):
                     self.char_idx += 1
                     
                     if char != " " and char != "=":
-                        self.type_sound.play()
+                        if self.type_sound: self.type_sound.play()
                         
                     if self.char_idx >= len(target):
                         self.line_idx += 1
                         self.char_idx = 0
-                        self.return_sound.play()
+                        if self.return_sound: self.return_sound.play()
                         self.char_timer = 6
                     else:
                         base_speed = 1 if char not in ['.', ':'] else 6
@@ -537,7 +539,7 @@ class MenuScene(Scene):
             p = None
             try:
                 model = Model("model")
-                grammar = '["iniciar", "nueva partida", "cargar partida", "configuración", "opciones", "salir", "audio", "sonido", "gráficos", "pantalla", "ventana", "completa", "bordes", "atrás", "finalizar", "prueba", "microfono", "volumen", "subir", "bajar", "diez", "veinte", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa", "cien", "uno", "dos", "tres", "confirmar", "cancelar", "continuar", "arriba", "abajo", "izquierda", "derecha", "b", "a", "empezar", "start", "código", "codigo", "secreto", "clave", "[unk]"]'
+                grammar = '["iniciar", "nueva partida", "cargar partida", "configuración", "opciones", "salir", "audio", "sonido", "gráficos", "pantalla", "ventana", "completa", "bordes", "atrás", "finalizar", "prueba", "micro", "volumen", "subir", "bajar", "diez", "veinte", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa", "cien", "uno", "dos", "tres", "confirmar", "cancelar", "continuar", "arriba", "abajo", "izquierda", "derecha", "b", "a", "empezar", "start", "código", "codigo", "secreto", "clave", "[unk]"]'
                 rec = KaldiRecognizer(model, 16000, grammar)
                 p = pyaudio.PyAudio()
                 stream = p.open(format=pyaudio.paInt16, channels=1, rate=16000, input=True, frames_per_buffer=4096)
@@ -559,7 +561,7 @@ class MenuScene(Scene):
                                 "uno", "dos", "tres", "confirmar", "cancelar", "continuar",
                                 "atrás", "salir", "finalizar", "iniciar", "nueva partida", "cargar partida",
                                 "configuración", "opciones", "audio", "sonido", "gráficos", "pantalla",
-                                "ventana", "completa", "bordes", "prueba", "microfono",
+                                "ventana", "completa", "bordes", "prueba", "micro",
                                 "subir", "bajar", "volumen",
                                 # Konami + Triggers
                                 "arriba", "abajo", "izquierda", "derecha", "b", "a", "empezar", "start",
@@ -792,7 +794,7 @@ class MenuScene(Scene):
             
             elif self.menu_state == "settings_audio":
                 if cmd == "atrás": self.menu_state = "settings_main"
-                if cmd == "prueba" or cmd == "microfono": self.menu_state = "settings_audio_test"
+                if cmd == "prueba" or cmd == "micro": self.menu_state = "settings_audio_test"
                 if "vol" in cmd:
                     try: val = int(cmd.split(" ")[1]); self.current_volume = val / 100.0; pygame.mixer.music.set_volume(self.current_volume)
                     except Exception: pass
@@ -978,4 +980,126 @@ class DemoEndScene(Scene):
             self.font_medium, "LA SINTAXIS DE DIOS — DEMO", config.TERMINAL_AMBER, cx, cy + 30)
         self.draw_centered_text(
             self.font_small, "Fin del extracto  ·  ENTER para menú", (120, 120, 120), cx, cy + 100)
+        self.draw_fade()
+
+
+class RetryScene(Scene):
+    """Pantalla de muerte: permite reintentar desde el último checkpoint."""
+
+    def __init__(self, screen):
+        super().__init__(screen)
+        self.phase_timer = 0
+        self.options = ["REINTENTAR", "MENÚ PRINCIPAL"]
+        self.selected = 0
+        self.bg_noise = []
+        for _ in range(80):
+            self.bg_noise.append([random.randint(0, config.SCREEN_WIDTH), 
+                                 random.randint(0, config.SCREEN_HEIGHT),
+                                 random.randint(1, 3)])
+        
+        # Audio / Voz
+        self.command_queue = queue.Queue()
+        self.audio_running = False
+        if AUDIO_AVAILABLE:
+            self.audio_running = True
+            threading.Thread(target=self._listener, daemon=True).start()
+
+    def _listener(self):
+        grammar = '["reintentar", "reintentar partida", "otra vez", "menu", "salir", "[unk]"]'
+        while self.audio_running:
+            stream = p = None
+            try:
+                model = Model("model")
+                rec = KaldiRecognizer(model, 16000, grammar)
+                p = pyaudio.PyAudio()
+                stream = p.open(format=pyaudio.paInt16, channels=1, rate=16000,
+                                input=True, frames_per_buffer=512)
+                stream.start_stream()
+                while self.audio_running:
+                    data = stream.read(512, exception_on_overflow=False)
+                    if rec.AcceptWaveform(data):
+                        res = json.loads(rec.Result())
+                        text = res.get("text", "")
+                        if text:
+                            if "reintentar" in text or "otra vez" in text:
+                                self.command_queue.put("retry")
+                            elif "menu" in text or "salir" in text:
+                                self.command_queue.put("menu")
+            except Exception: time.sleep(0.5)
+            finally:
+                if stream:
+                    try: stream.stop_stream(); stream.close()
+                    except: pass
+                if p:
+                    try: p.terminate()
+                    except: pass
+
+    def process_events(self, events):
+        for e in events:
+            if e.type == pygame.KEYDOWN:
+                if e.key == pygame.K_UP: self.selected = 0
+                elif e.key == pygame.K_DOWN: self.selected = 1
+                elif e.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                    if self.selected == 0: self._do_retry()
+                    else: self._do_menu()
+
+    def _do_retry(self):
+        import database
+        save_data = database.load_game(database.CHECKPOINT_SLOT)
+        if save_data["exists"]:
+            CURRENT_SESSION["loading_target"] = save_data["current_level"]
+            CURRENT_SESSION["slot_id"] = database.CHECKPOINT_SLOT
+            # Reiniciar HP a 100 para que sea viable
+            save_data["hp"] = 100
+            # Guardamos el HP actualizado en el checkpoint para la carga
+            database.save_game(database.CHECKPOINT_SLOT, save_data["progress"], 
+                              save_data["x"], save_data["y"], save_data["char_type"], 
+                              hp=100, current_level=save_data["current_level"])
+            self.audio_running = False
+            self.change_scene("loading_screen")
+        else:
+            self._do_menu()
+
+    def _do_menu(self):
+        self.audio_running = False
+        self.change_scene(config.STATE_MENU)
+
+    def update(self):
+        self.update_fade()
+        self.phase_timer += 1
+        
+        while not self.command_queue.empty():
+            cmd = self.command_queue.get()
+            if cmd == "retry": self._do_retry()
+            elif cmd == "menu": self._do_menu()
+
+        # Glitch noise
+        for p in self.bg_noise:
+            p[0] += random.randint(-2, 2)
+            if random.random() > 0.98:
+                p[0] = random.randint(0, config.SCREEN_WIDTH)
+                p[1] = random.randint(0, config.SCREEN_HEIGHT)
+
+    def draw(self):
+        self.screen.fill((10, 2, 2))
+        cx, cy = config.SCREEN_WIDTH // 2, config.SCREEN_HEIGHT // 2
+        
+        # Ruido de fondo
+        for p in self.bg_noise:
+            pygame.draw.circle(self.screen, (60, 20, 20), (p[0], p[1]), p[2])
+            
+        # Título
+        t_col = (255, 50, 50) if (self.phase_timer // 10) % 2 == 0 else (180, 0, 0)
+        self.draw_centered_text(self.font_large, "SESIÓN INTERRUMPIDA", t_col, cx, cy - 200, glitch=True)
+        self.draw_centered_text(self.font_small, "Sujeto Cero ha dejado de responder.", config.WHITE, cx, cy - 120)
+
+        # Opciones
+        for i, opt in enumerate(self.options):
+            col = config.WHITE if i != self.selected else config.HEX_CYAN
+            if i == self.selected:
+                opt = f"> [ {opt} ] <"
+            self.draw_centered_text(self.font_medium, opt, col, cx, cy + i * 80)
+
+        hint = self.font_small.render("Voz: 'REINTENTAR' o 'MENÚ'", True, (80, 80, 80))
+        self.screen.blit(hint, (cx - hint.get_width() // 2, config.SCREEN_HEIGHT - 60))
         self.draw_fade()

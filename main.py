@@ -5,7 +5,7 @@ import os
 import config
 import database
 # Importamos escenas desde sus archivos respectivos
-from scenes import BootSequence, WarningScene, MenuScene, DemoEndScene, CURRENT_SESSION
+from scenes import BootSequence, WarningScene, MenuScene, DemoEndScene, RetryScene, CURRENT_SESSION
 from horror_loading import HorrorLoadingScene
 from level_zero import LevelZeroScene
 from level_one import LevelOneScene
@@ -65,6 +65,7 @@ def main():
         config.STATE_LEVEL_3:     LevelThreeScene,
         config.STATE_LEVEL_4:     LevelFourScene,
         config.STATE_DEMO_END:    DemoEndScene,
+        config.STATE_RETRY:       RetryScene,
     }
 
     current_state = config.STATE_BOOT  # Empieza desde el prólogo

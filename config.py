@@ -33,9 +33,9 @@ SLOT_SELECTED = (200, 200, 200)
 SLOT_WARNING = (200, 50, 0)
 
 # Velocidades
-SPEED_SLOW = 2   
-SPEED_WALK = 5   
-SPEED_RUN = 9    
+SPEED_SLOW = 3.5
+SPEED_WALK = 7.5
+SPEED_RUN = 13.0
 TRANSITION_SPEED = 8 
 
 # Estados del Juego
@@ -49,6 +49,7 @@ STATE_LEVEL_2 = "level_2"       # Nivel 2: El Pabellón de los Susurros
 STATE_LEVEL_3 = "level_3"       # Nivel 3: La Fundición de Palabras
 STATE_LEVEL_4 = "level_4"       # Nivel 4: El Pozo (Final)
 STATE_DEMO_END = "demo_end"     # Fin de la demo (cartel)
+STATE_RETRY = "retry"           # Pantalla de muerte/reintento
 STATE_QUIT = "quit"             # Salir
 
 # Solo estos niveles forman la demo jugable actual

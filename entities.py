@@ -22,6 +22,10 @@ class Player:
         
         self.pulse_timer = 0.0
         self.char_type = "cero" # "cero" o "sombra"
+        
+        # Nuevas mecánicas de voz
+        self.noise_timer = 0
+        self.vocal_intensity = 0.0
 
         # Salud
         self.hp     = 100

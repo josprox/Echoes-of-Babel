@@ -4,6 +4,7 @@ import time
 
 # Nombre del archivo de base de datos (binario, no editable fácilmente)
 DB_NAME = "echoes_save.db"
+CHECKPOINT_SLOT = 0  # Ranura interna para puntos de control
 
 def init_db():
     """Inicializa la estructura de la base de datos si no existe."""
