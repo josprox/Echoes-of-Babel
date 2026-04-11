@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio de Diseño - Echoes of Babel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #0a0d14; color: #fff;
+            font-family: 'Courier Prime', monospace;
+            overflow-x: hidden;
+        }
+
+        h1, h2 { text-shadow: 0 0 5px rgba(0, 170, 255, 0.5); }
+
+        .canvas-container {
+            background-color: #1a202c;
+            border: 2px solid #2d3748;
+            border-radius: 8px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 5px 15px rgba(0,0,0,0.5);
+            position: relative;
+            image-rendering: pixelated; 
+        }
+
+        /* --- REDISEÑO DE LA SOMBRA (JUMPSCARE PERTURBADOR) --- */
+        #jumpscare-screen {
+            position: fixed; inset: 0; z-index: 100; display: none;
+            background-color: #000;
+        }
+
+        .strobe-bg {
+            width: 100%; height: 100%; position: relative;
+            /* Parpadeo disonante entre colores crudos */
+            animation: nightmare-strobe 0.06s infinite;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+
+        @keyframes nightmare-strobe {
+            0% { background-color: #000; filter: invert(0) hue-rotate(0deg); }
+            33% { background-color: #1a0000; filter: invert(0) hue-rotate(0deg); }
+            66% { background-color: #000000; filter: invert(1) hue-rotate(180deg); }
+            100% { background-color: #330000; filter: invert(0) hue-rotate(90deg); }
+        }
+
+        /* El filtro SVG distorsiona el div, derritiendo sus componentes */
+        .horror-container {
+            width: 100%; height: 100%; position: absolute;
+            display: flex; align-items: center; justify-content: center;
+            filter: url(#nightmare-glitch) contrast(150%) brightness(1.5);
+        }
+
+        .la-sombra-entity {
+            width: 90vw; height: 110vh;
+            background: #000;
+            position: relative;
+            /* Forma base irregular */
+            border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
+            animation: organic-writhe 0.1s infinite alternate;
+        }
+
+        @keyframes organic-writhe {
+            0% { transform: scale(1) rotate(0deg); border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%; }
+            50% { transform: scale(1.1) rotate(2deg); border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
+            100% { transform: scale(1.3) rotate(-2deg); border-radius: 40% 60% 80% 20% / 50% 60% 40% 50%; }
+        }
+
+        /* Ojos Asimétricos y Perforantes */
+        .sombra-eye {
+            position: absolute;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 30px #ff0000, 0 0 80px #ff0000, inset 0 0 10px #000;
+        }
+        
+        /* Ojo enorme y dilatado */
+        .sombra-eye.left { 
+            width: 15vw; height: 15vw; 
+            left: 20%; top: 25%; 
+            animation: eye-bulge 0.05s infinite; 
+        }
+        /* Ojo pequeño, sumido y nervioso */
+        .sombra-eye.right { 
+            width: 5vw; height: 5vw; 
+            right: 25%; top: 35%; 
+            animation: eye-twitch 0.04s infinite reverse; 
+        }
+
+        /* Lágrima/Desgarro negro que cae de los ojos */
+        .sombra-tear {
+            position: absolute;
+            background: #000;
+            width: 4vw; height: 40vh;
+            left: 25%; top: 35%;
+            border-radius: 50%;
+            filter: blur(5px);
+        }
+
+        /* Sonrisa Imposible */
+        .sombra-maw {
+            position: absolute;
+            bottom: 10%; left: 10%; right: 10%;
+            height: 30vh;
+            background: transparent;
+            /* Borde inferior blanco que parece una sonrisa enorme */
+            border-bottom: 5vw solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 20px 100px #ff0000;
+            animation: jaw-dislocate 0.12s infinite;
+        }
+
+        /* Dientes irregulares */
+        .sombra-teeth {
+            position: absolute;
+            bottom: -5vw; left: 0; right: 0; height: 5vw;
+            background: repeating-linear-gradient(to right, transparent, transparent 4vw, #000 4vw, #000 5vw);
+        }
+
+        @keyframes eye-bulge {
+            0% { transform: scale(1) translate(0,0); }
+            50% { transform: scale(1.3) translate(-10px, 10px); }
+            100% { transform: scale(0.9) translate(10px, -10px); }
+        }
+
+        @keyframes eye-twitch {
+            0% { transform: scale(1) translate(0,0); }
+            50% { transform: scale(1.5, 0.5) translate(5px, -5px); }
+            100% { transform: scale(1) translate(-5px, 5px); }
+        }
+
+        @keyframes jaw-dislocate {
+            0% { height: 30vh; bottom: 10%; border-bottom-width: 5vw; }
+            50% { height: 50vh; bottom: 5%; border-bottom-width: 10vw; transform: rotate(5deg); }
+            100% { height: 30vh; bottom: 10%; border-bottom-width: 5vw; transform: rotate(-5deg); }
+        }
+
+        /* --- ESTILOS DE UI --- */
+        .btn {
+            background-color: #ff0044; color: white; font-weight: bold; padding: 15px 30px;
+            border: 2px solid #aa0000; cursor: pointer; transition: all 0.2s; font-family: inherit;
+            text-transform: uppercase; letter-spacing: 2px;
+        }
+        .btn:hover { background-color: #aa0000; box-shadow: 0 0 20px rgba(255, 0, 0, 0.5); transform: scale(1.05); }
+        #fake-blackout { position: fixed; inset: 0; background: #000; z-index: 90; display: none; }
+    </style>
+</head>
+<body class="flex flex-col items-center p-8 pb-20">
+
+    <!-- FILTRO SVG PARA DERRETIR/GLITCHEA LA CARA -->
+    <svg style="position: absolute; width: 0; height: 0;" xmlns="http://www.w3.org/2000/svg" version="1.1">
+        <defs>
+            <filter id="nightmare-glitch">
+                <!-- Genera ruido orgánico -->
+                <feTurbulence type="fractalNoise" baseFrequency="0.05 0.9" numOctaves="3" result="noise" />
+                <!-- Anima el ruido cambiando la semilla dinámicamente vía JS o CSS if possible (usaremos CSS contrast) -->
+                <!-- Desplaza los píxeles de la cara basándose en el ruido -->
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="40" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <h1 class="text-3xl md:text-4xl font-bold mb-2 text-[#00aaff] text-center mt-4">LABORATORIO DE DISEÑO VISUAL</h1>
+    <p class="text-gray-400 mb-8 text-center max-w-2xl">Diseño orgánico y perturbador de "La Sombra" implementado.</p>
+
+    <!-- GALERÍA DE SPRITES (CANVAS) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8 w-full max-w-6xl mb-12">
+        
+        <!-- 1. Aris Normal -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-gray-300 font-bold">1. Dr. Aris Thorne</h2>
+            <canvas id="canvas-aris" width="200" height="250" class="canvas-container"></canvas>
+            <p class="text-xs text-gray-500 mt-2 text-center px-4">Cuerpo entero. Bata de laboratorio, postura firme.</p>
+        </div>
+
+        <!-- 2. Aris (Vox Dei) -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-yellow-500 font-bold">2. Procedimiento 1 (Vox Dei)</h2>
+            <canvas id="canvas-vox" width="200" height="250" class="canvas-container"></canvas>
+            <p class="text-xs text-gray-500 mt-2 text-center px-4">Implante incrustado brillando. Sangrado en el cuello.</p>
+        </div>
+
+        <!-- 3. Sujeto Cero -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-red-500 font-bold">3. Sujeto Cero (Ciego)</h2>
+            <canvas id="canvas-zero" width="200" height="250" class="canvas-container"></canvas>
+            <p class="text-xs text-gray-500 mt-2 text-center px-4">Venda oscura empapada. Caminata inestable y tics nerviosos.</p>
+        </div>
+
+        <!-- 4. Dra. Elena -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-blue-400 font-bold">4. Dra. Elena Vance</h2>
+            <canvas id="canvas-elena" width="200" height="250" class="canvas-container"></canvas>
+        </div>
+
+        <!-- 5. Asistente -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-green-500 font-bold">5. Asistente Médico</h2>
+            <canvas id="canvas-asistente" width="200" height="250" class="canvas-container"></canvas>
+        </div>
+
+        <!-- 6. La Sombra (Sprite In-Game Rediseñado) -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-purple-500 font-bold">6. La Sombra (In-Game)</h2>
+            <canvas id="canvas-sombra" width="200" height="250" class="canvas-container"></canvas>
+            <p class="text-xs text-gray-500 mt-2 text-center px-4">Zarcillos dentados, ojos asimétricos, fauces orgánicas. Animación agresiva.</p>
+        </div>
+
+        <!-- 7. Puerta Realista -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-gray-400 font-bold">7. Puerta de Contención</h2>
+            <canvas id="canvas-puerta" width="200" height="250" class="canvas-container"></canvas>
+        </div>
+
+        <!-- 8. Grabadora -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-orange-400 font-bold">8. Grabadora de Voz</h2>
+            <canvas id="canvas-grabadora" width="200" height="250" class="canvas-container"></canvas>
+        </div>
+
+        <!-- 9. Planos -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-lg mb-2 text-cyan-400 font-bold">9. Planos del Proyecto</h2>
+            <canvas id="canvas-plano" width="200" height="250" class="canvas-container"></canvas>
+        </div>
+
+    </div>
+
+    <button class="btn" onclick="testJumpscare()">[ PROBAR SUSTO EXTREMO ]</button>
+
+    <!-- APAGÓN DE FALSA SEGURIDAD -->
+    <div id="fake-blackout"></div>
+
+    <!-- JUMPSCARE DE LA SOMBRA (REDISENO) -->
+    <div id="jumpscare-screen">
+        <div class="strobe-bg">
+            <div class="horror-container">
+                <div class="la-sombra-entity">
+                    <!-- Lágrimas negras -->
+                    <div class="sombra-tear"></div>
+                    <div class="sombra-tear" style="left: 70%; top: 20%; width: 2vw; animation: none;"></div>
+                    
+                    <!-- Ojos asimétricos -->
+                    <div class="sombra-eye left"></div>
+                    <div class="sombra-eye right"></div>
+                    
+                    <!-- Sonrisa rasgada -->
+                    <div class="sombra-maw">
+                        <div class="sombra-teeth"></div>
+                    </div>
+                </div>
+            </div>
+            <!-- Textos Subliminales que atacan a la mente -->
+            <div style="position: absolute; font-size: 20vw; color: rgba(255,0,0,0.5); font-weight: bold; top: 10%; left: 5%;">C U L P A</div>
+            <div style="position: absolute; font-size: 15vw; color: white; mix-blend-mode: difference; font-weight: bold; transform: scaleY(-1); bottom: 10%;">T E  V E O</div>
+        </div>
+    </div>
+
+    <script>
+        // --- SISTEMA DE ANIMACIÓN EN CANVAS ---
+        const canvases = {
+            aris: document.getElementById('canvas-aris').getContext('2d'),
+            vox: document.getElementById('canvas-vox').getContext('2d'),
+            zero: document.getElementById('canvas-zero').getContext('2d'),
+            elena: document.getElementById('canvas-elena').getContext('2d'),
+            asistente: document.getElementById('canvas-asistente').getContext('2d'),
+            sombra: document.getElementById('canvas-sombra').getContext('2d'),
+            puerta: document.getElementById('canvas-puerta').getContext('2d'),
+            grabadora: document.getElementById('canvas-grabadora').getContext('2d'),
+            plano: document.getElementById('canvas-plano').getContext('2d')
+        };
+
+        const cw = 200;
+        const ch = 250;
+
+        function drawBackground(ctx) {
+            ctx.fillStyle = '#1e293b'; 
+            ctx.fillRect(0, 0, cw, ch * 0.6);
+            ctx.fillStyle = '#cbd5e1'; 
+            ctx.fillRect(0, ch * 0.6, cw, ch * 0.4);
+            
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(0, ch * 0.6); ctx.lineTo(cw, ch * 0.6); ctx.stroke();
+            
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+            for(let x=20; x<cw; x+=40) { ctx.beginPath(); ctx.moveTo(x, ch * 0.6); ctx.lineTo(x - 20, ch); ctx.stroke(); }
+            for(let y=ch*0.6+20; y<ch; y+=20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
+        }
+
+        function drawHumanoid(ctx, time, type) {
+            const cx = cw / 2;
+            const cy = ch / 2 + 20;
+            
+            let breath = Math.sin(time * 0.003) * 2;
+            let walkBob = Math.abs(Math.sin(time * 0.005)) * 4;
+            let legSwing = Math.sin(time * 0.005) * 10;
+            let armSwing = Math.cos(time * 0.005) * 8;
+            let glitch = 0;
+
+            if (type === "zero") {
+                breath = Math.sin(time * 0.008) * 3; 
+                legSwing = Math.sin(time * 0.004) * 8; 
+                glitch = (Math.random() > 0.8) ? Math.random() * 4 - 2 : 0; 
+            }
+
+            ctx.save();
+            ctx.translate(cx + glitch, cy - walkBob + glitch);
+
+            // Sombra
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath(); ctx.ellipse(0, 80 + walkBob, 25, 6, 0, 0, Math.PI*2); ctx.fill();
+
+            // PIERNAS
+            ctx.lineWidth = 12; ctx.lineCap = 'round';
+            ctx.strokeStyle = (type === "elena") ? '#1e293b' : (type === "asistente" ? '#0f766e' : '#334155');
+            ctx.beginPath(); ctx.moveTo(6, 40); ctx.lineTo(6 + legSwing, 80); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-6, 40); ctx.lineTo(-6 - legSwing, 80); ctx.stroke();
+
+            // Zapatos
+            ctx.fillStyle = '#000';
+            ctx.fillRect(2 + legSwing, 78, 12, 6);
+            ctx.fillRect(-10 - legSwing, 78, 12, 6);
+
+            // BRAZO TRASERO
+            ctx.strokeStyle = (type === "elena") ? '#60a5fa' : (type === "asistente" ? '#0d9488' : '#e2e8f0');
+            ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.moveTo(15, -10 + breath); ctx.lineTo(15 + armSwing, 30 + breath); ctx.stroke();
+
+            // TORSO
+            ctx.fillStyle = (type === "elena") ? '#93c5fd' : (type === "asistente" ? '#14b8a6' : '#f8fafc');
+            if (type === "elena") {
+                ctx.beginPath(); ctx.moveTo(-12, -15 + breath); ctx.lineTo(12, -15 + breath);
+                ctx.lineTo(10, 10 + breath); ctx.lineTo(14, 45 + breath); ctx.lineTo(-14, 45 + breath); ctx.lineTo(-10, 10 + breath); ctx.fill();
+            } else {
+                ctx.beginPath(); ctx.moveTo(-16, -15 + breath); ctx.lineTo(16, -15 + breath);
+                ctx.lineTo(18, 50 + breath); ctx.lineTo(-18, 50 + breath); ctx.fill();
+            }
+            
+            if(type === "aris" || type === "vox" || type === "zero") {
+                ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-10, -15 + breath, 2, 40); 
+                ctx.fillRect(6, 5 + breath, 8, 10); 
+            }
+
+            // Sangre
+            if (type === "vox" || type === "zero") {
+                ctx.fillStyle = 'rgba(150, 0, 0, 0.8)';
+                ctx.beginPath(); ctx.arc(0, -10 + breath, 10, 0, Math.PI*2); ctx.fill(); 
+                ctx.beginPath(); ctx.arc(-5, 0 + breath, 6, 0, Math.PI*2); ctx.fill();
+                if(type === "zero") {
+                    ctx.beginPath(); ctx.arc(8, 20 + breath, 15, 0, Math.PI*2); ctx.fill(); 
+                }
+            }
+
+            // CUELLO Y CABEZA
+            ctx.fillStyle = '#fbd38d'; 
+            ctx.fillRect(-4, -22 + breath, 8, 10); 
+            
+            // Vox Dei
+            if (type === "vox" || type === "zero") {
+                ctx.fillStyle = '#111'; ctx.fillRect(-3, -18 + breath, 6, 4); 
+                ctx.fillStyle = '#00ffff'; ctx.fillRect(-1, -17 + breath, 2, 2); 
+                ctx.shadowColor = '#00ffff'; ctx.shadowBlur = 10;
+                ctx.beginPath(); ctx.arc(0, -16 + breath, 2, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            ctx.fillStyle = '#fbd38d';
+            ctx.beginPath(); ctx.arc(0, -32 + breath, 15, 0, Math.PI*2); ctx.fill();
+
+            if (type === "zero") {
+                ctx.fillStyle = '#2d3748'; ctx.fillRect(-16, -42 + breath, 32, 12);
+                ctx.fillStyle = '#800000'; ctx.fillRect(-10, -42 + breath, 15, 10); 
+                ctx.fillStyle = '#4a3f35';
+                ctx.beginPath(); ctx.arc(0, -35 + breath, 14, Math.PI, 0); ctx.fill();
+            } 
+            else if (type === "elena") {
+                ctx.fillStyle = '#b45309';
+                ctx.beginPath(); ctx.arc(0, -34 + breath, 14, Math.PI, 0); ctx.fill();
+                ctx.beginPath(); ctx.arc(-12, -32 + breath, 6, 0, Math.PI*2); ctx.fill(); 
+                ctx.fillStyle = '#000'; ctx.fillRect(-2, -35 + breath, 3, 3); ctx.fillRect(8, -35 + breath, 3, 3);
+            }
+            else if (type === "asistente") {
+                ctx.fillStyle = '#0f766e'; ctx.beginPath(); ctx.arc(0, -35 + breath, 14, Math.PI, 0); ctx.fill(); 
+                ctx.fillStyle = '#ccfbf1'; ctx.fillRect(-12, -30 + breath, 24, 12); 
+                ctx.fillStyle = '#000'; ctx.fillRect(-2, -36 + breath, 3, 2); ctx.fillRect(8, -36 + breath, 3, 2); 
+            }
+            else {
+                ctx.fillStyle = '#4a3f35';
+                ctx.beginPath(); ctx.arc(0, -34 + breath, 14, Math.PI, 0); ctx.fill();
+                ctx.beginPath(); ctx.arc(-8, -32 + breath, 6, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#000'; ctx.fillRect(-4, -35 + breath, 3, 3); ctx.fillRect(6, -35 + breath, 3, 3);
+                ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(-8, -25 + breath, 16, 6);
+            }
+
+            // BRAZO DELANTERO
+            ctx.strokeStyle = (type === "elena") ? '#60a5fa' : (type === "asistente" ? '#0d9488' : '#e2e8f0');
+            ctx.lineWidth = 10;
+            
+            if (type === "elena") {
+                ctx.beginPath(); ctx.moveTo(-15, -10 + breath); ctx.lineTo(-5, 10 + breath); ctx.stroke();
+                ctx.fillStyle = '#1e293b'; ctx.fillRect(-10, 5 + breath, 15, 20); 
+                ctx.fillStyle = '#0ea5e9'; ctx.fillRect(-8, 7 + breath, 11, 16); 
+            } 
+            else if (type === "zero") {
+                ctx.beginPath(); ctx.moveTo(-15, -10 + breath); ctx.lineTo(-15 - armSwing + glitch, 30 + breath); ctx.stroke();
+            }
+            else {
+                ctx.beginPath(); ctx.moveTo(-15, -10 + breath); ctx.lineTo(-15 - armSwing, 30 + breath); ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        // --- SPRITE IN-GAME DE LA SOMBRA (REDISENADO) ---
+        function drawSombraSprite(ctx, time) {
+            const cx = cw / 2; const cy = ch / 2 - 10;
+            let floatY = Math.sin(time * 0.01) * 10;
+            let twitch = (Math.random() > 0.5) ? Math.random() * 6 - 3 : 0;
+
+            ctx.save();
+            ctx.translate(cx + twitch, cy + floatY + twitch);
+
+            // Sombra temblorosa en el suelo
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.beginPath(); ctx.ellipse(0, 90 - floatY, 45 + twitch, 10, 0, 0, Math.PI*2); ctx.fill();
+
+            // Zarcillos espinosos (Dibujados proceduralmente)
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            const numPoints = 20;
+            const radius = 50;
+            for(let i=0; i<=numPoints; i++) {
+                let angle = (i / numPoints) * Math.PI * 2;
+                // Picos orgánicos aleatorios que se mueven
+                let rOffset = radius + Math.sin(time * 0.05 + i*2) * 20 * Math.random();
+                let px = Math.cos(angle) * rOffset;
+                let py = Math.sin(angle) * rOffset;
+                if(i===0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.fill();
+
+            // Aura de falla
+            let grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 80);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(0.8, 'rgba(20,0,0,0.5)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(0, 0, 90, 0, Math.PI*2); ctx.fill();
+
+            // Fauces oscuras (Sonrisa desgarrada)
+            ctx.fillStyle = 'rgba(20,0,0,0.8)';
+            ctx.beginPath(); ctx.arc(0, 20, 25, 0, Math.PI); ctx.fill();
+
+            // Ojos Asimétricos y penetrantes
+            ctx.shadowColor = '#ff0000'; ctx.shadowBlur = 15;
+            
+            // Ojo Izquierdo (Grande)
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.ellipse(-15, -15, 12, 12, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#000'; // Pupila
+            ctx.beginPath(); ctx.arc(-15 + twitch/2, -15, 3, 0, Math.PI*2); ctx.fill();
+
+            // Ojo Derecho (Pequeño y distorsionado)
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.ellipse(20, -5, 6, 4, Math.sin(time*0.1), 0, Math.PI*2); ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.restore();
+        }
+
+        // Puerta, Grabadora, Planos (Se mantienen estables)
+        function drawDoor(ctx, time) {
+            const cx = cw / 2; const cy = ch / 2 + 10;
+            let cycle = (time % 4000) / 4000; 
+            let openProgress = 0;
+            if (cycle > 0.1 && cycle < 0.4) openProgress = (cycle - 0.1) / 0.3; 
+            else if (cycle >= 0.4 && cycle <= 0.6) openProgress = 1; 
+            else if (cycle > 0.6 && cycle < 0.9) openProgress = 1 - ((cycle - 0.6) / 0.3); 
+            
+            let easeOpen = Math.sin(openProgress * Math.PI / 2); 
+            let doorWidth = 100; let doorHeight = 160;
+            let slideDist = (doorWidth / 2) * easeOpen;
+
+            ctx.save(); ctx.translate(cx, cy);
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(-doorWidth/2, -doorHeight/2, doorWidth, doorHeight);
+
+            ctx.fillStyle = '#475569'; ctx.fillRect(-doorWidth/2 - slideDist, -doorHeight/2, doorWidth/2, doorHeight);
+            ctx.fillStyle = '#334155'; ctx.fillRect(-10 - slideDist, -doorHeight/2, 10, doorHeight); 
+            
+            ctx.fillStyle = '#475569'; ctx.fillRect(0 + slideDist, -doorHeight/2, doorWidth/2, doorHeight);
+            ctx.fillStyle = '#334155'; ctx.fillRect(0 + slideDist, -doorHeight/2, 10, doorHeight); 
+
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(-doorWidth/2 + 10 - slideDist, -20, 20, 40); ctx.fillRect(doorWidth/2 - 30 + slideDist, -20, 20, 40);
+
+            let lightColor = openProgress > 0.5 ? '#22c55e' : '#ef4444';
+            ctx.fillStyle = lightColor; ctx.shadowColor = lightColor; ctx.shadowBlur = 10;
+            ctx.fillRect(-doorWidth/2 - slideDist + 15, -doorHeight/2 + 10, 30, 5);
+            ctx.fillRect(doorWidth/2 + slideDist - 45, -doorHeight/2 + 10, 30, 5);
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 15; ctx.strokeRect(-doorWidth/2, -doorHeight/2, doorWidth, doorHeight);
+            ctx.restore();
+        }
+
+        function drawRecorder(ctx, time) {
+            const cx = cw / 2; const cy = ch / 2 + 50;
+            ctx.save(); ctx.translate(cx, cy); ctx.scale(1.5, 1.5); 
+            ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(0, 20, 40, 10, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#64748b'; ctx.fillRect(-35, -25, 70, 40);
+            ctx.fillStyle = '#475569'; ctx.fillRect(-35, 15, 70, 8); 
+            ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(-15, -5, 12, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+            for(let i=-22; i<-8; i+=3) { ctx.beginPath(); ctx.moveTo(i, -12); ctx.lineTo(i, 2); ctx.stroke(); }
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(5, -15, 25, 15);
+            let rot = time * 0.005; ctx.fillStyle = '#cbd5e1';
+            ctx.save(); ctx.translate(10, -7); ctx.rotate(rot); ctx.fillRect(-3, -1, 6, 2); ctx.restore();
+            ctx.save(); ctx.translate(25, -7); ctx.rotate(rot); ctx.fillRect(-3, -1, 6, 2); ctx.restore();
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(5, 5, 8, 5); ctx.fillRect(15, 5, 8, 5);
+            
+            if (Math.floor(time / 500) % 2 === 0) {
+                ctx.fillStyle = '#ff0000'; ctx.shadowColor = '#ff0000'; ctx.shadowBlur = 8;
+                ctx.beginPath(); ctx.arc(30, 7, 3, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
+            } else {
+                ctx.fillStyle = '#450a0a'; ctx.beginPath(); ctx.arc(30, 7, 3, 0, Math.PI*2); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawBlueprint(ctx, time) {
+            const cx = cw / 2; const cy = ch / 2 + 50;
+            ctx.save(); ctx.translate(cx, cy);
+            ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(0, 10, 80, 25, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#1e3a8a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(-60, -10); ctx.lineTo(40, -30); 
+            ctx.lineTo(60, 10); ctx.lineTo(-40, 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(-50, 0); ctx.lineTo(50, -20); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-30, 20); ctx.lineTo(30, -10); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-20, -20); ctx.lineTo(-10, 20); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(10, -25); ctx.lineTo(20, 15); ctx.stroke();
+            ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 5;
+            ctx.beginPath(); ctx.ellipse(0, -5, 15, 8, 0, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(0, -5, 5, 2, 0, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-20, -5); ctx.lineTo(20, -5); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(10, 10); ctx.stroke(); 
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillRect(-50, 15, 30, 2); ctx.fillRect(-50, 20, 20, 2);
+            ctx.fillRect(30, -15, 20, 2); ctx.fillRect(30, -10, 25, 2);
+            let scan = (time * 0.05) % 100 - 50;
+            let grad = ctx.createLinearGradient(scan-10, 0, scan+10, 0);
+            grad.addColorStop(0, 'rgba(56, 189, 248, 0)'); grad.addColorStop(0.5, 'rgba(186, 230, 253, 0.5)'); grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.moveTo(-60, -10); ctx.lineTo(40, -30); ctx.lineTo(60, 10); ctx.lineTo(-40, 30); ctx.closePath(); ctx.fill();
+            ctx.shadowBlur = 0; ctx.restore();
+        }
+
+        function animate(timestamp) {
+            Object.values(canvases).forEach(ctx => { ctx.clearRect(0, 0, cw, ch); drawBackground(ctx); });
+            drawHumanoid(canvases.aris, timestamp, "aris");
+            drawHumanoid(canvases.vox, timestamp, "vox");
+            drawHumanoid(canvases.zero, timestamp, "zero");
+            drawHumanoid(canvases.elena, timestamp, "elena");
+            drawHumanoid(canvases.asistente, timestamp, "asistente");
+            drawSombraSprite(canvases.sombra, timestamp);
+            drawDoor(canvases.puerta, timestamp);
+            drawRecorder(canvases.grabadora, timestamp);
+            drawBlueprint(canvases.plano, timestamp);
+            requestAnimationFrame(animate);
+        }
+        requestAnimationFrame(animate);
+
+        // --- MOTOR DE AUDIO DEL SUSTO ---
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playPowerDown() {
+             if (!audioCtx) return;
+             const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+             osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+             osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 1.0); 
+             gain.gain.setValueAtTime(1.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.0);
+             osc.connect(gain); gain.connect(audioCtx.destination);
+             osc.start(); osc.stop(audioCtx.currentTime + 1.2);
+        }
+
+        function playNightmareScream() {
+            if (!audioCtx) return;
+            const masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(1.0, audioCtx.currentTime); 
+            masterGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.8);
+            
+            const panner = audioCtx.createStereoPanner();
+            panner.pan.setValueAtTime(-1, audioCtx.currentTime); 
+            panner.pan.linearRampToValueAtTime(1, audioCtx.currentTime + 0.15); 
+            panner.pan.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3); 
+            masterGain.connect(panner); panner.connect(audioCtx.destination);
+
+            const subOsc = audioCtx.createOscillator();
+            subOsc.type = 'sawtooth'; subOsc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            subOsc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 1.0);
+            subOsc.connect(masterGain); subOsc.start(); subOsc.stop(audioCtx.currentTime + 1.8);
+
+            const highOsc = audioCtx.createOscillator(); const highOsc2 = audioCtx.createOscillator();
+            highOsc.type = 'square'; highOsc2.type = 'sawtooth';
+            highOsc.frequency.setValueAtTime(2500, audioCtx.currentTime); highOsc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 1.2);
+            highOsc2.frequency.setValueAtTime(2800, audioCtx.currentTime); highOsc2.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 1.2);
+            highOsc.connect(masterGain); highOsc2.connect(masterGain);
+            highOsc.start(); highOsc2.start(); highOsc.stop(audioCtx.currentTime + 1.5); highOsc2.stop(audioCtx.currentTime + 1.5);
+        }
+
+        // --- LÓGICA DEL BOTÓN JUMPSCARE ---
+        function testJumpscare() {
+            initAudio();
+            playPowerDown();
+            
+            document.getElementById('fake-blackout').style.display = 'block';
+            const suspenseTime = Math.random() * 2000 + 1500; 
+
+            setTimeout(() => {
+                document.getElementById('fake-blackout').style.display = 'none';
+                const jsScreen = document.getElementById('jumpscare-screen');
+                jsScreen.style.display = 'block';
+                
+                playNightmareScream();
+
+                setTimeout(() => {
+                    jsScreen.style.display = 'none';
+                }, 1000); 
+
+            }, suspenseTime);
+        }
+    </script>
+</body>
+</html>

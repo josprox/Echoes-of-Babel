@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enlace Neural - Echoes of Babel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #050508; color: #fff;
+            font-family: 'Courier Prime', monospace;
+            overflow: hidden; user-select: none;
+        }
+
+        /* Scanlines CRT */
+        .scanlines {
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.3));
+            background-size: 100% 4px;
+            position: absolute; inset: 0; pointer-events: none; z-index: 10;
+        }
+
+        /* Pantallas */
+        #boot-screen, #loading-screen {
+            position: absolute; inset: 0; display: none; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 5; background-color: #050508;
+        }
+        
+        /* Barra de Carga Realista */
+        .progress-container {
+            width: 80%; max-width: 600px; height: 30px;
+            background-color: #143214; border: 2px solid #00c832;
+            position: relative; margin: 20px 0;
+            box-shadow: 0 0 10px rgba(0, 200, 50, 0.2);
+        }
+        
+        #progress-bar {
+            height: 100%; background-color: #00c832; width: 0%;
+            transition: width 0.2s ease-out;
+            box-shadow: inset 0 0 10px rgba(255,255,255,0.6), 0 0 15px rgba(0, 200, 50, 0.8);
+            position: relative;
+            overflow: hidden;
+        }
+
+        #progress-bar::after {
+            content: "";
+            position: absolute; top: 0; left: 0; bottom: 0; right: 0;
+            background: repeating-linear-gradient(
+                -45deg,
+                rgba(0, 0, 0, 0.25),
+                rgba(0, 0, 0, 0.25) 10px,
+                transparent 10px,
+                transparent 20px
+            );
+            animation: moveStripes 1s linear infinite;
+        }
+
+        @keyframes moveStripes {
+            0% { background-position: 0 0; }
+            100% { background-position: 28px 0; }
+        }
+
+        /* Puntos Suspensivos Animados */
+        .loading-dots::after {
+            content: '.';
+            animation: dots 1.5s steps(4, end) infinite;
+            display: inline-block;
+            width: 24px;
+            text-align: left;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: ''; }
+            40% { content: '.'; }
+            60% { content: '..'; }
+            80%, 100% { content: '...'; }
+        }
+
+        #console-logs {
+            width: 80%; max-width: 600px; height: 120px; overflow: hidden;
+            color: #00c832; font-size: 14px; margin-top: 20px;
+            display: flex; flex-direction: column; justify-content: flex-end;
+            text-shadow: 0 0 2px #006419;
+        }
+
+        .glitch-text { animation: text-glitch 0.1s infinite; }
+
+        @keyframes text-glitch {
+            0% { transform: translate(0); text-shadow: 0 0 0 transparent; }
+            25% { transform: translate(-3px, 2px); text-shadow: 3px 0 red, -3px 0 cyan; }
+            50% { transform: translate(3px, -2px); text-shadow: -3px 0 red, 3px 0 cyan; }
+            75% { transform: translate(-2px, -3px); text-shadow: 3px 0 red, -3px 0 cyan; }
+            100% { transform: translate(0); text-shadow: 0 0 0 transparent; }
+        }
+
+        /* --- JUMPSCARE PERTURBADOR (ANALOG HORROR EXTREMO) --- */
+        #jumpscare-screen {
+            position: fixed; inset: 0; z-index: 100; display: none;
+            background-color: #000;
+        }
+
+        .strobe-bg {
+            width: 100%; height: 100%; position: relative;
+            animation: nightmare-strobe 0.06s infinite;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+
+        @keyframes nightmare-strobe {
+            0% { background-color: #000; filter: invert(0) hue-rotate(0deg); }
+            33% { background-color: #1a0000; filter: invert(0) hue-rotate(0deg); }
+            66% { background-color: #000000; filter: invert(1) hue-rotate(180deg); }
+            100% { background-color: #330000; filter: invert(0) hue-rotate(90deg); }
+        }
+
+        .horror-container {
+            width: 100%; height: 100%; position: absolute;
+            display: flex; align-items: center; justify-content: center;
+            filter: url(#nightmare-glitch) contrast(150%) brightness(1.5);
+        }
+
+        .la-sombra-entity {
+            width: 90vw; height: 110vh; background: #000; position: relative;
+            border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
+            animation: organic-writhe 0.1s infinite alternate;
+        }
+
+        @keyframes organic-writhe {
+            0% { transform: scale(1) rotate(0deg); border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%; }
+            50% { transform: scale(1.1) rotate(2deg); border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
+            100% { transform: scale(1.3) rotate(-2deg); border-radius: 40% 60% 80% 20% / 50% 60% 40% 50%; }
+        }
+
+        .sombra-eye {
+            position: absolute; background: #fff; border-radius: 50%;
+            box-shadow: 0 0 30px #ff0000, 0 0 80px #ff0000, inset 0 0 10px #000;
+        }
+        
+        .sombra-eye.left { 
+            width: 15vw; height: 15vw; left: 20%; top: 25%; 
+            animation: eye-bulge 0.05s infinite; 
+        }
+        .sombra-eye.right { 
+            width: 5vw; height: 5vw; right: 25%; top: 35%; 
+            animation: eye-twitch 0.04s infinite reverse; 
+        }
+
+        .sombra-tear {
+            position: absolute; background: #000; width: 4vw; height: 40vh;
+            left: 25%; top: 35%; border-radius: 50%; filter: blur(5px);
+        }
+
+        .sombra-maw {
+            position: absolute; bottom: 10%; left: 10%; right: 10%; height: 30vh;
+            background: transparent; border-bottom: 5vw solid #fff; border-radius: 50%;
+            box-shadow: 0 20px 100px #ff0000; animation: jaw-dislocate 0.12s infinite;
+        }
+
+        .sombra-teeth {
+            position: absolute; bottom: -5vw; left: 0; right: 0; height: 5vw;
+            background: repeating-linear-gradient(to right, transparent, transparent 4vw, #000 4vw, #000 5vw);
+        }
+
+        @keyframes eye-bulge {
+            0% { transform: scale(1) translate(0,0); }
+            50% { transform: scale(1.3) translate(-10px, 10px); }
+            100% { transform: scale(0.9) translate(10px, -10px); }
+        }
+
+        @keyframes eye-twitch {
+            0% { transform: scale(1) translate(0,0); }
+            50% { transform: scale(1.5, 0.5) translate(5px, -5px); }
+            100% { transform: scale(1) translate(-5px, 5px); }
+        }
+
+        @keyframes jaw-dislocate {
+            0% { height: 30vh; bottom: 10%; border-bottom-width: 5vw; }
+            50% { height: 50vh; bottom: 5%; border-bottom-width: 10vw; transform: rotate(5deg); }
+            100% { height: 30vh; bottom: 10%; border-bottom-width: 5vw; transform: rotate(-5deg); }
+        }
+
+        /* Botón de Inicio */
+        #start-btn {
+            position: absolute; inset: 0; background: #000; z-index: 100;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        .pulse { animation: pulse-anim 1.5s infinite; color: #00c832; font-size: 20px; font-weight: bold; }
+        @keyframes pulse-anim { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        
+        #fake-blackout { position: absolute; inset: 0; background: #000; z-index: 40; display: none; }
+
+        /* Menú Principal simulado */
+        #menu-screen {
+            position: absolute; inset: 0; background: #050508; z-index: 20; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+        }
+        .menu-title { font-size: 50px; font-weight: bold; letter-spacing: 10px; margin-bottom: 50px; text-shadow: 2px 2px 10px rgba(255,255,255,0.2); }
+        .menu-opt { font-size: 24px; margin: 15px 0; color: #aaa; cursor: pointer; transition: color 0.2s; }
+        .menu-opt:hover { color: #fff; text-shadow: 0 0 10px #fff; }
+    </style>
+</head>
+<body>
+
+    <!-- FILTRO SVG PARA DERRETIR LA CARA -->
+    <svg style="position: absolute; width: 0; height: 0;" xmlns="http://www.w3.org/2000/svg" version="1.1">
+        <defs>
+            <filter id="nightmare-glitch">
+                <feTurbulence type="fractalNoise" baseFrequency="0.05 0.9" numOctaves="3" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="40" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div id="start-btn" onclick="startSequence()">
+        <p class="pulse">[ CLIC PARA INICIAR SECUENCIA DE DESASTRE ]</p>
+    </div>
+
+    <!-- PANTALLA DE PRE-CARGA -->
+    <div id="boot-screen">
+        <h2 id="boot-text" class="text-xl md:text-2xl font-bold tracking-widest text-[#00aaff]"></h2>
+    </div>
+
+    <!-- PANTALLA DE CARGA -->
+    <div id="loading-screen">
+        <h1 id="loading-title" class="text-[#00c832] font-bold text-2xl sm:text-3xl md:text-4xl tracking-widest mb-2">INICIANDO ENLACE NEURAL<span class="loading-dots"></span></h1>
+        <div class="progress-container">
+            <div id="progress-bar"></div>
+        </div>
+        <p id="loading-percent" class="text-white text-xl font-bold">0%</p>
+        <div id="console-logs"></div>
+    </div>
+
+    <!-- APAGÓN DE FALSA SEGURIDAD -->
+    <div id="fake-blackout"></div>
+
+    <!-- JUMPSCARE REDISEÑADO -->
+    <div id="jumpscare-screen">
+        <div class="strobe-bg">
+            <div class="horror-container">
+                <div class="la-sombra-entity">
+                    <!-- Lágrimas negras -->
+                    <div class="sombra-tear"></div>
+                    <div class="sombra-tear" style="left: 70%; top: 20%; width: 2vw; animation: none;"></div>
+                    
+                    <!-- Ojos asimétricos -->
+                    <div class="sombra-eye left"></div>
+                    <div class="sombra-eye right"></div>
+                    
+                    <!-- Sonrisa rasgada -->
+                    <div class="sombra-maw">
+                        <div class="sombra-teeth"></div>
+                    </div>
+                </div>
+            </div>
+            <!-- Textos Subliminales que atacan a la mente -->
+            <div style="position: absolute; font-size: 20vw; color: rgba(255,0,0,0.5); font-weight: bold; top: 10%; left: 5%;">C U L P A</div>
+            <div style="position: absolute; font-size: 15vw; color: white; mix-blend-mode: difference; font-weight: bold; transform: scaleY(-1); bottom: 10%;">T E  V E O</div>
+        </div>
+    </div>
+
+    <!-- MENÚ PRINCIPAL -->
+    <div id="menu-screen">
+        <h1 class="menu-title text-white">ECHOES OF BABEL</h1>
+        <div class="menu-opt text-white">> NUEVA PARTIDA <</div>
+        <div class="menu-opt">CARGAR PARTIDA</div>
+        <div class="menu-opt">CONFIGURACIÓN</div>
+        <div class="menu-opt text-red-600 hover:text-red-400">SALIR</div>
+    </div>
+
+    <div class="scanlines"></div>
+
+    <script>
+        // --- MOTOR DE AUDIO DE TERROR PSICOLÓGICO ---
+        let audioCtx;
+        let noiseBuffer;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const bufferSize = audioCtx.sampleRate * 2; 
+                noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = Math.random() * 2 - 1;
+                }
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // Clic de Máquina Orgánica
+        function playLogClick() {
+            if (!audioCtx || !noiseBuffer) return;
+            const noiseSrc = audioCtx.createBufferSource();
+            noiseSrc.buffer = noiseBuffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(400, audioCtx.currentTime); 
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(1.0, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05); 
+            noiseSrc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+            noiseSrc.start(); noiseSrc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        // Disonancia de Error
+        function playHorrorError() {
+            if (!audioCtx) return;
+            const masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(0.8, audioCtx.currentTime);
+            masterGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 2.0);
+            masterGain.connect(audioCtx.destination);
+            const frequencies = [55, 58, 164.81, 233.08]; 
+            frequencies.forEach(freq => {
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                osc.connect(masterGain); osc.start(); osc.stop(audioCtx.currentTime + 2.0);
+            });
+        }
+
+        // Falso Apagón
+        function playPowerDown() {
+             if (!audioCtx) return;
+             const osc = audioCtx.createOscillator(); const filter = audioCtx.createBiquadFilter(); const gain = audioCtx.createGain();
+             osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+             osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 1.0); 
+             filter.type = 'lowpass'; filter.frequency.setValueAtTime(1000, audioCtx.currentTime);
+             filter.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 1.0);
+             gain.gain.setValueAtTime(1.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.0);
+             osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+             osc.start(); osc.stop(audioCtx.currentTime + 1.2);
+        }
+
+        // Cebo de Silencio (Tinnitus)
+        let tinnitusOsc; let tinnitusGain;
+        function startTinnitus() {
+            if (!audioCtx) return;
+            tinnitusOsc = audioCtx.createOscillator(); tinnitusGain = audioCtx.createGain();
+            tinnitusOsc.type = 'sine'; tinnitusOsc.frequency.setValueAtTime(12000, audioCtx.currentTime); 
+            tinnitusGain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+            tinnitusGain.gain.linearRampToValueAtTime(0.05, audioCtx.currentTime + 2.0); 
+            tinnitusOsc.connect(tinnitusGain); tinnitusGain.connect(audioCtx.destination);
+            tinnitusOsc.start();
+        }
+        function stopTinnitus() {
+            if (tinnitusOsc) {
+                tinnitusGain.gain.setValueAtTime(tinnitusGain.gain.value, audioCtx.currentTime);
+                tinnitusGain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 0.1);
+                tinnitusOsc.stop(audioCtx.currentTime + 0.1);
+            }
+        }
+
+        // El Grito
+        function playNightmareScream() {
+            if (!audioCtx) return;
+            stopTinnitus(); 
+
+            const masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(1.0, audioCtx.currentTime); 
+            masterGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.8);
+            
+            const panner = audioCtx.createStereoPanner();
+            panner.pan.setValueAtTime(-1, audioCtx.currentTime); 
+            panner.pan.linearRampToValueAtTime(1, audioCtx.currentTime + 0.15); 
+            panner.pan.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3); 
+            masterGain.connect(panner); panner.connect(audioCtx.destination);
+
+            const subOsc = audioCtx.createOscillator();
+            subOsc.type = 'sawtooth'; subOsc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            subOsc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 1.0);
+            subOsc.connect(masterGain); subOsc.start(); subOsc.stop(audioCtx.currentTime + 1.8);
+
+            const highOsc = audioCtx.createOscillator(); const highOsc2 = audioCtx.createOscillator();
+            highOsc.type = 'square'; highOsc2.type = 'sawtooth';
+            highOsc.frequency.setValueAtTime(2500, audioCtx.currentTime); highOsc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 1.2);
+            highOsc2.frequency.setValueAtTime(2800, audioCtx.currentTime); highOsc2.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 1.2);
+            highOsc.connect(masterGain); highOsc2.connect(masterGain);
+            highOsc.start(); highOsc2.start(); highOsc.stop(audioCtx.currentTime + 1.5); highOsc2.stop(audioCtx.currentTime + 1.5);
+            
+            if (noiseBuffer) {
+                const noiseSrc = audioCtx.createBufferSource(); noiseSrc.buffer = noiseBuffer;
+                const noiseFilter = audioCtx.createBiquadFilter(); noiseFilter.type = 'bandpass';
+                noiseFilter.frequency.setValueAtTime(1500, audioCtx.currentTime); noiseFilter.Q.setValueAtTime(1, audioCtx.currentTime);
+                const tremoloOsc = audioCtx.createOscillator(); const tremoloGain = audioCtx.createGain();
+                tremoloOsc.type = 'sine'; tremoloOsc.frequency.setValueAtTime(30, audioCtx.currentTime); 
+                tremoloOsc.connect(tremoloGain.gain);
+                noiseSrc.connect(noiseFilter); noiseFilter.connect(tremoloGain); tremoloGain.connect(masterGain);
+                tremoloOsc.start(); noiseSrc.start();
+                tremoloOsc.stop(audioCtx.currentTime + 1.8); noiseSrc.stop(audioCtx.currentTime + 1.8);
+            }
+        }
+
+        // --- SECUENCIA VISUAL ---
+        let progress = 0;
+        const progressBar = document.getElementById('progress-bar');
+        const percentText = document.getElementById('loading-percent');
+        const consoleLogs = document.getElementById('console-logs');
+        const titleText = document.getElementById('loading-title');
+        
+        const logsPool = [
+            "Bypass security protocol: OK", "Mounting neural paths...", "Decrypting cortex data...", 
+            "WARNING: Vox Dei high resonance.", "Accessing visual nodes: DENIED", 
+            "Rerouting audio feedback...", "Entity 'Sombra' isolated.", "Compiling vocabulary...",
+            "Overriding pre-frontal cortex...", "Translating primordial frequency..."
+        ];
+
+        function startSequence() {
+            initAudio();
+            document.getElementById('start-btn').style.display = 'none';
+            
+            const bootScreen = document.getElementById('boot-screen');
+            const bootText = document.getElementById('boot-text');
+            bootScreen.style.display = 'flex';
+
+            setTimeout(() => { 
+                bootText.innerHTML = "[ ACTIVANDO ENLACE DE VOZ<span class='loading-dots'></span> ]"; 
+                bootText.className = "text-xl md:text-2xl font-bold tracking-widest text-[#00aaff]"; 
+                playLogClick(); 
+            }, 1000);
+            
+            setTimeout(() => { 
+                bootText.innerHTML = "[ ANALIZANDO PATRÓN VOCAL<span class='loading-dots'></span> ]"; 
+                playLogClick(); 
+            }, 4000);
+            
+            setTimeout(() => { 
+                bootText.innerHTML = "[ ERROR: SINTAXIS ROTA ]"; 
+                bootText.className = "text-xl md:text-2xl font-bold tracking-widest text-[#ff0000] glitch-text"; 
+                playHorrorError(); 
+            }, 7000);
+
+            setTimeout(() => { 
+                bootText.innerHTML = "[ REINICIANDO SISTEMA NEURAL<span class='loading-dots'></span> ]"; 
+                bootText.className = "text-xl md:text-2xl font-bold tracking-widest text-[#ffaa00]"; 
+                playLogClick(); 
+            }, 10000);
+            
+            setTimeout(() => {
+                bootScreen.style.display = 'none';
+                startSuspenseLoading();
+            }, 13500);
+        }
+
+        function startSuspenseLoading() {
+            document.getElementById('loading-screen').style.display = 'flex';
+            const failPoint = Math.floor(Math.random() * 8) + 85; 
+
+            let loadInterval = setInterval(() => {
+                let randomChance = Math.random();
+
+                if (randomChance < 0.20) { /* Congelado */ } 
+                else if (randomChance > 0.95) { progress += Math.random() * 5 + 2; playLogClick(); } 
+                else { progress += Math.random() * 1.5 + 0.1; }
+
+                if(Math.random() < 0.3) {
+                    let log = document.createElement('div');
+                    log.innerText = "> " + logsPool[Math.floor(Math.random() * logsPool.length)];
+                    consoleLogs.appendChild(log);
+                    if(consoleLogs.children.length > 5) consoleLogs.removeChild(consoleLogs.firstChild);
+                    playLogClick();
+                }
+
+                if (progress >= failPoint) {
+                    progress = failPoint;
+                    clearInterval(loadInterval);
+                    updateUI();
+                    triggerUnexpectedFail();
+                } else {
+                    updateUI();
+                }
+            }, 300); 
+        }
+
+        function updateUI() {
+            progressBar.style.width = progress + '%';
+            percentText.innerText = Math.floor(progress) + '%';
+        }
+
+        function triggerUnexpectedFail() {
+            titleText.innerHTML = "SINTAXIS CORRUPTA. SOBRECARGA.";
+            titleText.classList.remove('text-[#00c832]');
+            titleText.classList.add('text-[#ff0000]', 'glitch-text');
+            progressBar.style.backgroundColor = '#ff0000';
+            document.querySelector('.progress-container').style.borderColor = '#ff0000';
+            
+            let log = document.createElement('div');
+            log.innerText = "> ERROR: LA ENTIDAD HA ESCAPADO.";
+            log.style.color = '#ff0000';
+            consoleLogs.appendChild(log);
+
+            playPowerDown();
+
+            setTimeout(() => {
+                document.getElementById('loading-screen').style.display = 'none';
+                document.getElementById('fake-blackout').style.display = 'block';
+                startTinnitus();
+                
+                const suspenseTime = Math.random() * 2000 + 2500; 
+                setTimeout(triggerTrueJumpscare, suspenseTime);
+            }, 600); 
+        }
+
+        function triggerTrueJumpscare() {
+            document.getElementById('fake-blackout').style.display = 'none';
+            const jsScreen = document.getElementById('jumpscare-screen');
+            jsScreen.style.display = 'block';
+            
+            playNightmareScream(); 
+
+            setTimeout(() => {
+                jsScreen.style.display = 'none';
+                showMainMenu();
+            }, 1000); 
+        }
+
+        function showMainMenu() {
+            document.getElementById('menu-screen').style.display = 'flex';
+            const title = document.querySelector('.menu-title');
+            title.classList.add('glitch-text');
+            setTimeout(() => title.classList.remove('glitch-text'), 500);
+            setInterval(() => { if(Math.random() > 0.8) playLogClick(); }, 3000);
+        }
+    </script>
+</body>
+</html>
