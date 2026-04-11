@@ -12,8 +12,18 @@ import database
 import math
 import array
 import json
+import os
+import sys
 from scenes import Scene, CURRENT_SESSION, AUDIO_AVAILABLE
 from entities import Player
+
+def resource_path(relative_path):
+    """ Obtiene la ruta absoluta al recurso, compatible con PyInstaller """
+    try:
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+    return os.path.join(base_path, relative_path)
 
 try:
     import pyaudio
@@ -267,7 +277,8 @@ class BaseLevelScene(Scene):
         while self.audio_running:
             stream = p = None
             try:
-                model = Model("model")
+                model_path = resource_path("model")
+                model = Model(model_path)
                 rec = KaldiRecognizer(model, 16000, _GRAMMAR)
                 p = pyaudio.PyAudio()
                 stream = p.open(

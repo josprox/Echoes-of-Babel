@@ -1,0 +1,19 @@
+ANTES DE CONTINUAR...
+
+Estás a punto de ingresar al Proyecto Babel. Por favor, lee atentamente lo siguiente para asegurar una experiencia óptima:
+
+1. REQUISITO OBLIGATORIO: MICRÓFONO
+El núcleo de "Echoes of Babel" depende de tu voz. Asegúrate de tener un micrófono conectado y configurado como dispositivo de grabación predeterminado en Windows antes de iniciar el juego.
+
+2. ENTORNO DE JUEGO
+Para una mayor inmersión y correcto funcionamiento de la mecánica de "Gestión de Ruido", se recomienda:
+   - Jugar en una habitación silenciosa.
+   - Usar auriculares (evita usar altavoces para que el sonido del juego no se retroalimente en el micrófono).
+
+3. ADVERTENCIA DE SALUD
+El juego incluye efectos visuales intensos y una atmósfera de tensión constante. Si sufres de epilepsia fotosensible o condiciones cardíacas que puedan verse afectadas por el estrés intenso, ten precaución.
+
+4. ESPACIO EN DISCO
+Asegúrate de tener al menos 200MB libres para la instalación y los archivos de guardado dinámicos.
+
+"El Dr. Thorne te está esperando. Intenta no gritar."

@@ -13,6 +13,14 @@ from level_two import LevelTwoScene
 from level_three import LevelThreeScene
 from level_four import LevelFourScene
 
+def resource_path(relative_path):
+    """ Obtiene la ruta absoluta al recurso, compatible con PyInstaller """
+    try:
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+    return os.path.join(base_path, relative_path)
+
 def main():
     database.init_db()
     
@@ -45,8 +53,8 @@ def main():
     pygame.display.set_caption(config.TITLE)
     clock = pygame.time.Clock()
 
-    music_file = "menu_theme.mp3" 
-    if not os.path.exists(music_file): music_file = "menu_theme.ogg"
+    music_file = resource_path("menu_theme.mp3") 
+    if not os.path.exists(music_file): music_file = resource_path("menu_theme.ogg")
     if os.path.exists(music_file):
         try:
             pygame.mixer.music.load(music_file)

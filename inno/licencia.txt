@@ -1,0 +1,27 @@
+LICENCIA DE USUARIO FINAL - ECHOES OF BABEL
+
+© 2026 Joss Red / Echoes of Babel Team. Todos los derechos reservados.
+
+Al instalar y utilizar "Echoes of Babel: La Sintaxis de Dios", usted acepta los siguientes términos y condiciones:
+
+1. PROPIEDAD INTELECTUAL
+El Software, incluyendo pero no limitado a su código fuente, activos gráficos, música, modelos de IA de voz y narrativa, es propiedad intelectual de Joss Red. Está protegido por leyes de derechos de autor y tratados internacionales.
+
+2. LICENCIA DE USO
+Se le otorga una licencia no exclusiva, limitada y revocable para instalar y jugar el Software en un dispositivo personal. Esta licencia es para uso personal y no comercial exclusivamente.
+
+3. RESTRICCIONES
+Usted se compromete a NO:
+   - Realizar ingeniería inversa, descompilar o desensamblar el Software.
+   - Redistribuir, vender o alquilar el Software sin autorización expresa.
+   - Modificar o crear obras derivadas basadas en el Software.
+
+4. RECONOCIMIENTO DE VOZ Y PRIVACIDAD
+El juego utiliza la tecnología Vosk para reconocimiento de voz OFFLINE. El procesamiento de su voz ocurre localmente en su máquina y no se envía a servidores externos. Sin embargo, el Software requiere acceso al micrófono para sus mecánicas principales. Al jugar, usted consiente el uso del micrófono para fines exclusivos del juego.
+
+5. RENUNCIA DE RESPONSABILIDAD
+El Software se proporciona "tal cual", sin garantías de ningún tipo. El equipo de desarrollo no se hace responsable de daños directos o indirectos derivados del uso o la imposibilidad de usar este Software.
+
+6. ADVERTENCIA DE CONTENIDO
+"Echoes of Babel" es una experiencia de horror que contiene luces parpadeantes, sonidos intensos y temas de angustia psicológica. Se recomienda discreción.
+

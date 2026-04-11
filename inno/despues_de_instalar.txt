@@ -1,0 +1,22 @@
+INSTALACIÓN COMPLETADA
+
+"Echoes of Babel: La Sintaxis de Dios" se ha instalado correctamente.
+
+¿QUÉ SIGUE?
+
+1. INICIAR EL JUEGO:
+Puedes encontrar el acceso directo en tu escritorio o en el menú de inicio. Si marcas la casilla "Ejecutar" al finalizar este instalador, el juego se abrirá automáticamente.
+
+2. PRIMEROS PASOS:
+Al iniciar, verás una secuencia de arranque (Boot Sequence). No es un error, es parte de la narrativa del sistema. Una vez en el menú, asegúrate de que el juego detecte tu entrada de voz.
+
+3. PROBLEMAS COMUNES:
+- Si el juego no reconoce tu voz: Revisa que el micrófono no esté silenciado físicamente y que tengas los drivers de audio al día.
+- Si el juego se cierra al inicio: Asegúrate de que no haya otra aplicación usando el micrófono de forma exclusiva.
+
+4. CONTACTO Y SOPORTE:
+Visita https://joss.red/ para actualizaciones, guías y más proyectos de Joss Red.
+
+Gracias por participar en el Proyecto Babel. Tu contribución al entendimiento de la sintaxis divina es invaluable.
+
+"Recuerda: Si tú puedes escucharlos, ellos pueden escucharte a ti."

@@ -10,3 +10,8 @@ echoes_save.db
 # Descomenta la siguiente linea si el modelo de Vosk supera los 100MB admisibles de uplaod de Github
 # model/
 venv/
+
+dist/
+build/
+
+*.exe
