@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050508" />
+    <meta name="application-name" content="EoB Voz" />
+    <meta name="description" content="Aplicación web Echoes of Babel: comandos de voz, modo navegador o Google Cloud." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Echoes of Babel — Aplicación web</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./css/styles.css" />
+    <!-- Producción (GitHub Pages): define la URL HTTPS del backend o usa ?api=https://tu-api... -->
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search).get("api");
+          if (q) {
+            window.ECHOES_API_BASE = q;
+            return;
+          }
+        } catch (e) {}
+        if (typeof window.ECHOES_API_BASE === "undefined") window.ECHOES_API_BASE = "";
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <header class="app-header">
+      <p class="app-badge" role="status">Aplicación web</p>
+      <h1>Echoes of Babel</h1>
+      <p>Control por voz · Mismos comandos que el juego · Escritorio y móvil</p>
+    </header>
+
+    <div class="compat-banner" id="ios-banner" role="alert" hidden>
+      <p>Tu navegador no soporta Web Speech API de forma nativa (iOS Safari, Firefox). Usa <strong>modo Google Cloud</strong> o abre en <strong>Chrome / Edge</strong> para reconocimiento por voz del navegador.</p>
+    </div>
+
+    <main class="layout">
+      <section class="card" aria-labelledby="panel-voz">
+        <h2 id="panel-voz">Entrada de voz</h2>
+        <div class="status-pill" role="status">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-cloud">Comprobando servidor…</span>
+        </div>
+
+        <div class="mode-row" role="group" aria-label="Modo de reconocimiento">
+          <button type="button" class="mode-btn" id="mode-browser" aria-pressed="true">Modo navegador</button>
+          <button type="button" class="mode-btn" id="mode-cloud" aria-pressed="false">Modo Google Cloud</button>
+        </div>
+
+        <p class="hint" id="browser-hint">
+          En Chrome y Edge el reconocimiento del navegador usa el motor de Google. Requiere HTTPS o localhost y permiso de micrófono.
+        </p>
+
+        <div class="ptt-wrap">
+          <button type="button" class="ptt-btn" id="ptt" aria-pressed="false">Iniciar / detener escucha (micrófono)</button>
+        </div>
+
+        <div class="log-box" id="log" aria-live="polite">Cargando…</div>
+        <div class="command-line empty" id="cmd-out" aria-live="polite">—</div>
+      </section>
+
+      <section class="card" aria-labelledby="lista-cmd">
+        <h2 id="lista-cmd">Comandos reconocidos (muestra)</h2>
+        <p class="hint">Se detecta la primera coincidencia por frase (igual que en el juego con Vosk).</p>
+        <div class="cmd-grid" id="cmd-grid"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <a href="./game/" style="color:#7faaff;text-decoration:underline">Jugar Echoes of Babel en el navegador</a>
+      · Local: <code>cd web</code> → <code>npm start</code> · API Google: <code>web/.env</code>
+    </footer>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

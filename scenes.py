@@ -12,13 +12,11 @@ import array
 import os 
 import database 
 from entities import Player
+from platform_compat import AUDIO_AVAILABLE, IS_WEB, IS_MOBILE
 
-try:
+if AUDIO_AVAILABLE:
     import pyaudio
     from vosk import Model, KaldiRecognizer
-    AUDIO_AVAILABLE = True
-except ImportError:
-    AUDIO_AVAILABLE = False
 
 # --- MOTOR DE AUDIO HÍBRIDO ---
 class VoiceEngine:
@@ -99,25 +97,52 @@ class Scene:
         self.screen = screen
         self.update_fonts()
         self.next_state = None
-        self.alpha = 255
-        self.fade_state = "IN" 
+        # En navegador (pygbag) el velo de entrada alpha=255 deja la pantalla negra hasta bajar;
+        # SysFont también suele fallar. Sin fundido de entrada en web = contenido visible al instante.
+        if IS_WEB:
+            self.alpha = 0
+            self.fade_state = "IDLE"
+        else:
+            self.alpha = 255
+            self.fade_state = "IN"
         self.target_state = None 
         
         self.fog_particles = []
-        for _ in range(40): 
+        n_fog = 14 if IS_WEB else 28
+        for _ in range(n_fog):
             self.fog_particles.append(self._create_fog())
 
         self.vignette_surf = None
         self.noise_surf = None
+        self._fog_scratch = None
         self._generate_vignette()
         self._generate_noise()
         self.grid_offset_y = 0
 
     def update_fonts(self):
-        self.font_large = pygame.font.SysFont("courier new", 70, bold=True)
-        self.font_medium = pygame.font.SysFont("courier new", 36, bold=True)
-        self.font_small = pygame.font.SysFont("courier new", 22, bold=True)
-        self.font_sub = pygame.font.SysFont("courier new", 26, italic=True, bold=True)
+        if IS_WEB:
+            try:
+                if IS_MOBILE:
+                    self.font_large = pygame.font.Font(None, 110)
+                    self.font_medium = pygame.font.Font(None, 64)
+                    self.font_small = pygame.font.Font(None, 46)
+                    self.font_sub = pygame.font.Font(None, 48)
+                else:
+                    self.font_large = pygame.font.Font(None, 72)
+                    self.font_medium = pygame.font.Font(None, 40)
+                    self.font_small = pygame.font.Font(None, 28)
+                    self.font_sub = pygame.font.Font(None, 30)
+            except Exception:
+                sz = (90, 52, 38, 40) if IS_MOBILE else (70, 36, 22, 26)
+                self.font_large = pygame.font.SysFont("arial", sz[0], bold=True)
+                self.font_medium = pygame.font.SysFont("arial", sz[1], bold=True)
+                self.font_small = pygame.font.SysFont("arial", sz[2], bold=True)
+                self.font_sub = pygame.font.SysFont("arial", sz[3], bold=True)
+        else:
+            self.font_large = pygame.font.SysFont("courier new", 70, bold=True)
+            self.font_medium = pygame.font.SysFont("courier new", 36, bold=True)
+            self.font_small = pygame.font.SysFont("courier new", 22, bold=True)
+            self.font_sub = pygame.font.SysFont("courier new", 26, italic=True, bold=True)
 
     def _create_fog(self):
         return {
@@ -141,7 +166,8 @@ class Scene:
 
     def _generate_noise(self):
         self.noise_surf = pygame.Surface((config.SCREEN_WIDTH, config.SCREEN_HEIGHT), pygame.SRCALPHA)
-        for i in range(3000): 
+        n_pts = 900 if IS_WEB else 2400
+        for i in range(n_pts):
             x = random.randint(0, config.SCREEN_WIDTH)
             y = random.randint(0, config.SCREEN_HEIGHT)
             alpha = random.randint(10, 60)
@@ -160,12 +186,18 @@ class Scene:
         bg_color = (5, 5, 8) if not color_tint else color_tint
         self.screen.fill(bg_color) 
         self.draw_tech_background()
+        W, H = config.SCREEN_WIDTH, config.SCREEN_HEIGHT
+        if self._fog_scratch is None or self._fog_scratch.get_size() != (W, H):
+            self._fog_scratch = pygame.Surface((W, H), pygame.SRCALPHA)
+        self._fog_scratch.fill((0, 0, 0, 0))
         for fog in self.fog_particles:
-            surf = pygame.Surface((fog["radius"]*2, fog["radius"]*2), pygame.SRCALPHA)
-            color = (0, 0, 0, fog["alpha"]) if not color_tint else (30, 0, 0, fog["alpha"])
-            pygame.draw.circle(surf, color, (fog["radius"], fog["radius"]), fog["radius"])
-            self.screen.blit(surf, (fog["x"] - fog["radius"], fog["y"] - fog["radius"]))
-        
+            x, y = int(fog["x"]), int(fog["y"])
+            r = int(fog["radius"])
+            a = fog["alpha"]
+            col = (0, 0, 0, a) if not color_tint else (30, 0, 0, a)
+            pygame.draw.circle(self._fog_scratch, col, (x, y), r)
+        self.screen.blit(self._fog_scratch, (0, 0))
+
         noise_x = random.randint(-50, 50)
         noise_y = random.randint(-50, 50)
         self.screen.blit(self.noise_surf, (noise_x, noise_y), special_flags=pygame.BLEND_RGBA_ADD)
@@ -207,11 +239,12 @@ class Scene:
         self.screen.blit(main_text, (x, y))
         
     def draw_tech_background(self):
-        self.grid_offset_y = (self.grid_offset_y + 0.5) % 40
+        step = 80 if IS_WEB else 40
+        self.grid_offset_y = (self.grid_offset_y + 0.5) % step
         color_grid = (20, 40, 50)
-        for x in range(0, config.SCREEN_WIDTH, 40): 
+        for x in range(0, config.SCREEN_WIDTH, step):
             pygame.draw.line(self.screen, color_grid, (x, 0), (x, config.SCREEN_HEIGHT))
-        for y in range(int(self.grid_offset_y) - 40, config.SCREEN_HEIGHT, 40): 
+        for y in range(int(self.grid_offset_y) - step, config.SCREEN_HEIGHT, step):
             pygame.draw.line(self.screen, color_grid, (0, y), (config.SCREEN_WIDTH, y))
         scan_y = (pygame.time.get_ticks() * 0.2) % config.SCREEN_HEIGHT
         pygame.draw.line(self.screen, (0, 50, 50), (0, scan_y), (config.SCREEN_WIDTH, scan_y), 2)
@@ -375,6 +408,8 @@ class WarningScene(Scene):
         self.command_queue = queue.Queue()
         self.audio_running = False
         self.mic_status = "Di 'CONFIRMAR' o pulsa ENTER..." 
+        if IS_WEB:
+            self.mic_status = "Pulsa clic/tecla en el juego (desbloquea audio y mic). Luego: CONFIRMAR o ENTER."
         self.exit_timer = 0
         self.exiting = False
         self._exit_dest = None
@@ -435,8 +470,15 @@ class WarningScene(Scene):
                 self.audio_running = False
                 dest = self._exit_dest
                 if dest == config.STATE_MENU and pygame.mixer.get_init():
-                    try: pygame.mixer.music.play(-1, fade_ms=3000)
-                    except Exception: pass
+                    try:
+                        pygame.mixer.music.set_volume(0.6)
+                        # En WASM fade largo a veces deja el canal en silencio; en escritorio el fundido se mantiene.
+                        if IS_WEB:
+                            pygame.mixer.music.play(-1)
+                        else:
+                            pygame.mixer.music.play(-1, fade_ms=3000)
+                    except Exception:
+                        pass
                 self.change_scene(dest)
                 self.exiting = False  # evitar re-entrada
 
@@ -482,6 +524,8 @@ class MenuScene(Scene):
         self.command_queue = queue.Queue()
         self.audio_running = False
         self.mic_status = "Iniciando..."
+        if IS_WEB:
+            self.mic_status = "Pulsa el juego una vez (audio + mic). Luego di comandos o usa teclas."
         
         self.menu_state = "title" 
         self.glitch_level = 0 
@@ -688,7 +732,8 @@ class MenuScene(Scene):
         if "settings" not in self.menu_state:
             if self.glitch_cooldown > 0: self.glitch_cooldown -= 1
             else:
-                if random.randint(0, 100) < 5:
+                glitch_roll = 3 if IS_WEB else 5
+                if random.randint(0, 100) < glitch_roll:
                     roll = random.randint(0, 100)
                     if roll < 50: self.glitch_level = 1; self.current_whisper = random.choice(self.shadow_whispers); self.glitch_timer = random.randint(20, 60)
                     elif roll < 85: self.glitch_level = 2; self.current_whisper = "ERROR CRÍTICO"; self.glitch_timer = random.randint(10, 30)
@@ -827,6 +872,9 @@ class MenuScene(Scene):
     
     def draw_scary_face(self):
         cx, cy = config.SCREEN_WIDTH//2, config.SCREEN_HEIGHT//2
+        if IS_WEB:
+            pygame.draw.ellipse(self.screen, (90, 0, 0), (cx - 140, cy - 120, 280, 360), 4)
+            return
         surf = pygame.Surface((config.SCREEN_WIDTH, config.SCREEN_HEIGHT), pygame.SRCALPHA)
         for i in range(3):
             pygame.draw.ellipse(surf, (80, 0, 0, 180), (cx - 150, cy - 100, 100, 200)) 
@@ -840,13 +888,13 @@ class MenuScene(Scene):
         elif self.glitch_level == 3: tint = (0, 0, 0)
         self.draw_atmosphere(tint)
         
-        if self.glitch_level > 0:
+        if self.glitch_level > 0 and not IS_WEB:
             shake_screen_x = random.randint(-10, 10) * self.glitch_level
             shake_screen_y = random.randint(-10, 10) * self.glitch_level
             current_screen = self.screen.copy()
             self.screen.fill(config.BLACK)
             self.screen.blit(current_screen, (shake_screen_x, shake_screen_y))
-        
+
         if self.glitch_level == 3: self.draw_scary_face()
         
         cx = config.SCREEN_WIDTH // 2

@@ -18,13 +18,12 @@ import queue
 import threading
 import time
 import json
-from scenes import Scene, CURRENT_SESSION, AUDIO_AVAILABLE
+from platform_compat import AUDIO_AVAILABLE
+from scenes import Scene, CURRENT_SESSION
 
-try:
+if AUDIO_AVAILABLE:
     import pyaudio
     from vosk import Model, KaldiRecognizer
-except ImportError:
-    pass
 
 _GRAMMAR = '["sombra", "elena", "salir", "menu", "[unk]"]'
 

@@ -14,7 +14,8 @@ import array
 import json
 import os
 import sys
-from scenes import Scene, CURRENT_SESSION, AUDIO_AVAILABLE
+from platform_compat import AUDIO_AVAILABLE, IS_WEB, IS_MOBILE, normalize_voice_text, is_word_in_text, apply_phonetic_aliases
+from scenes import Scene, CURRENT_SESSION
 from entities import Player
 
 def resource_path(relative_path):
@@ -25,11 +26,9 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
     return os.path.join(base_path, relative_path)
 
-try:
+if AUDIO_AVAILABLE:
     import pyaudio
     from vosk import Model, KaldiRecognizer
-except ImportError:
-    pass
 
 
 # Frases largas primero para que el emparejado no caiga en subcadenas ("izquierda" vs "gira izquierda").
@@ -37,6 +36,7 @@ _GRAMMAR_TOKENS = [
     "cambiar a sombra", "cambiar a cero",
     "gira izquierda", "gira derecha", "media vuelta",
     "detenerse", "levantarse", "agacharse",
+    "frenar", "detener",
     "adelante", "retroceder", "continuar", "seguir",
     "avanzar", "escuchar", "silencio",
     "izquierda", "derecha", "arriba", "abajo",
@@ -59,15 +59,19 @@ _VOICE_NORM = {
     "sur": "abajo",
     "este": "derecha",
     "oeste": "izquierda",
+    "frenar": "parar",
+    "detener": "parar",
+    "deten": "parar",
 }
 
 
 def _match_voice_command(text):
     if not text:
         return None
-    t = text.lower()
+    t = apply_phonetic_aliases(normalize_voice_text(text))
     for cmd in _CMD_LIST:
-        if cmd in t:
+        nc = normalize_voice_text(cmd)
+        if is_word_in_text(nc, t):
             return _VOICE_NORM.get(cmd, cmd)
     return None
 
@@ -113,6 +117,16 @@ class BaseLevelScene(Scene):
     WALL_BLOCK_COLOR = None # None = auto-derivado del THEME_COLOR
     LEVEL_STATE      = config.STATE_LEVEL_1   # Estado de escena de este nivel (sobreescribir)
     SAVE_PROGRESS    = 10                      # % de progreso registrado al guardar aquí
+
+    # Controles táctiles – zonas en coordenadas lógicas (1920×1080)
+    _DPAD_CX, _DPAD_CY, _DPAD_R = 220, 840, 170
+    _DPAD_DEAD = 45
+    _ACT_BTNS = [
+        ("eco",  (1480, 850, 190, 110)),
+        ("form", (1700, 850, 200, 110)),
+        ("fire", (1480, 720, 190, 110)),
+        ("menu", (1700, 720, 200, 110)),
+    ]
 
     def __init__(self, screen):
         super().__init__(screen)
@@ -235,6 +249,13 @@ class BaseLevelScene(Scene):
             self.audio_running = True
             threading.Thread(target=self._listener, daemon=True).start()
 
+        # Controles táctiles (móvil)
+        self._touch_move_dir = None
+        self._touch_move_finger = None
+        self._touch_overlay = None
+        if IS_WEB and IS_MOBILE:
+            self._touch_overlay = self._create_touch_overlay()
+
         # Punto de control inicial
         self.save_checkpoint()
 
@@ -247,6 +268,105 @@ class BaseLevelScene(Scene):
                           hp=100, current_level=self.LEVEL_STATE)
         self.last_cmd_display = "PUNTO DE CONTROL GUARDADO"
         self.saving_timer = 90
+
+    # ------------------------------------------------------------------ #
+    #  Touch (mobile web)                                                  #
+    # ------------------------------------------------------------------ #
+
+    def _create_touch_overlay(self):
+        overlay = pygame.Surface((config.SCREEN_WIDTH, config.SCREEN_HEIGHT), pygame.SRCALPHA)
+        cx, cy, r = self._DPAD_CX, self._DPAD_CY, self._DPAD_R
+        tc = self.THEME_COLOR
+
+        pygame.draw.circle(overlay, (255, 255, 255, 22), (cx, cy), r)
+        pygame.draw.circle(overlay, (255, 255, 255, 55), (cx, cy), r, 3)
+
+        sz = 30
+        for _ddx, _ddy, pts in [
+            (0, -1, [(cx, cy - r + 28), (cx - sz, cy - 55), (cx + sz, cy - 55)]),
+            (0,  1, [(cx, cy + r - 28), (cx - sz, cy + 55), (cx + sz, cy + 55)]),
+            (-1, 0, [(cx - r + 28, cy), (cx - 55, cy - sz), (cx - 55, cy + sz)]),
+            ( 1, 0, [(cx + r - 28, cy), (cx + 55, cy - sz), (cx + 55, cy + sz)]),
+        ]:
+            pygame.draw.polygon(overlay, (*tc, 90), pts)
+
+        try:
+            btn_font = pygame.font.Font(None, 40)
+        except Exception:
+            btn_font = self.font_small
+        labels = {"eco": "ECO", "form": "FORMA", "fire": "FUEGO", "menu": "MENÚ"}
+        for name, rect_def in self._ACT_BTNS:
+            br = pygame.Rect(*rect_def)
+            pygame.draw.rect(overlay, (255, 255, 255, 22), br, border_radius=14)
+            pygame.draw.rect(overlay, (255, 255, 255, 55), br, 2, border_radius=14)
+            txt = btn_font.render(labels.get(name, name), True, tc)
+            overlay.blit(txt, (br.centerx - txt.get_width() // 2,
+                               br.centery - txt.get_height() // 2))
+        return overlay
+
+    def _on_touch_down(self, lx, ly, finger_id):
+        dx = lx - self._DPAD_CX
+        dy = ly - self._DPAD_CY
+        dist = (dx * dx + dy * dy) ** 0.5
+        if dist < self._DPAD_R:
+            self._touch_move_finger = finger_id
+            if dist < self._DPAD_DEAD:
+                self._touch_move_dir = None
+                self.player.stop()
+            elif abs(dx) > abs(dy):
+                self._touch_move_dir = (1 if dx > 0 else -1, 0)
+            else:
+                self._touch_move_dir = (0, 1 if dy > 0 else -1)
+            return
+        for name, rect_def in self._ACT_BTNS:
+            br = pygame.Rect(*rect_def)
+            if br.collidepoint(int(lx), int(ly)):
+                if name == "eco":
+                    if self.player.char_type == "cero":
+                        self.trigger_echo()
+                    else:
+                        self.last_cmd_display = "SOLO CERO USA ECO"
+                elif name == "form":
+                    new_form = "sombra" if self.player.char_type == "cero" else "cero"
+                    self.execute_command(f"cambiar a {new_form}")
+                elif name == "fire":
+                    self.execute_command("fuego")
+                elif name == "menu":
+                    self.audio_running = False
+                    self.change_scene(config.STATE_MENU)
+                return
+
+    def _on_touch_move(self, lx, ly, finger_id):
+        if finger_id != self._touch_move_finger:
+            return
+        dx = lx - self._DPAD_CX
+        dy = ly - self._DPAD_CY
+        dist = (dx * dx + dy * dy) ** 0.5
+        if dist < self._DPAD_DEAD:
+            self._touch_move_dir = None
+        elif abs(dx) > abs(dy):
+            self._touch_move_dir = (1 if dx > 0 else -1, 0)
+        else:
+            self._touch_move_dir = (0, 1 if dy > 0 else -1)
+
+    def _on_touch_up(self, finger_id):
+        if finger_id == self._touch_move_finger:
+            self._touch_move_finger = None
+            self._touch_move_dir = None
+            if not self.voice_move_forward and not self.voice_move_backward:
+                self.player.stop()
+
+    def _draw_touch_controls(self):
+        if not (IS_WEB and IS_MOBILE) or self._touch_overlay is None:
+            return
+        self.screen.blit(self._touch_overlay, (0, 0))
+        if self._touch_move_dir is not None:
+            ddx, ddy = self._touch_move_dir
+            hx = self._DPAD_CX + ddx * 85
+            hy = self._DPAD_CY + ddy * 85
+            hs = pygame.Surface((86, 86), pygame.SRCALPHA)
+            pygame.draw.circle(hs, (*self.THEME_COLOR, 75), (43, 43), 42)
+            self.screen.blit(hs, (int(hx) - 43, int(hy) - 43))
 
     # ------------------------------------------------------------------ #
     #  Audio                                                               #
@@ -541,6 +661,21 @@ class BaseLevelScene(Scene):
     # ------------------------------------------------------------------ #
 
     def process_events(self, events):
+        # --- Touch input (mobile web) ---
+        if IS_WEB and IS_MOBILE:
+            for event in events:
+                if hasattr(pygame, "FINGERDOWN") and event.type == pygame.FINGERDOWN:
+                    lx = event.x * config.SCREEN_WIDTH
+                    ly = event.y * config.SCREEN_HEIGHT
+                    self._on_touch_down(lx, ly, getattr(event, "finger_id", 0))
+                elif hasattr(pygame, "FINGERMOTION") and event.type == pygame.FINGERMOTION:
+                    lx = event.x * config.SCREEN_WIDTH
+                    ly = event.y * config.SCREEN_HEIGHT
+                    self._on_touch_move(lx, ly, getattr(event, "finger_id", 0))
+                elif hasattr(pygame, "FINGERUP") and event.type == pygame.FINGERUP:
+                    self._on_touch_up(getattr(event, "finger_id", 0))
+
+        # Prioridad de movimiento: voz crucero > d-pad táctil > teclado
         keys = pygame.key.get_pressed()
         if self.voice_move_forward:
             fx, fy = self.player.facing_x, self.player.facing_y
@@ -552,6 +687,9 @@ class BaseLevelScene(Scene):
             if fx == 0 and fy == 0:
                 fx, fy = 0, 1
             self.player.set_direction(-fx, -fy)
+        elif self._touch_move_dir is not None:
+            tdx, tdy = self._touch_move_dir
+            self.player.set_direction(tdx, tdy)
         elif keys[pygame.K_UP]    or keys[pygame.K_w]:
             self.voice_move_forward = False
             self.voice_move_backward = False
@@ -1361,4 +1499,5 @@ class BaseLevelScene(Scene):
             self.screen.blit(close_hint,
                              (ox + ow - close_hint.get_width() - 20, oy + oh - 36))
 
+        self._draw_touch_controls()
         self.draw_fade()

@@ -1,0 +1,21 @@
+{
+  "name": "echoes-of-babel-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicación web (PWA): voz en navegador o Google Cloud STT, comandos alineados a Echoes of Babel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@google-cloud/speech": "^6.7.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "serverless-http": "^3.2.0"
+  }
+}

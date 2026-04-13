@@ -10,14 +10,13 @@ import math
 import array
 import struct
 import json
-from scenes import Scene, CURRENT_SESSION, AUDIO_AVAILABLE
+from platform_compat import AUDIO_AVAILABLE
+from scenes import Scene, CURRENT_SESSION
 from entities import Player
 
-try:
+if AUDIO_AVAILABLE:
     import pyaudio
     from vosk import Model, KaldiRecognizer
-except ImportError:
-    pass
 
 class DemoScene(Scene):
     def __init__(self, screen):

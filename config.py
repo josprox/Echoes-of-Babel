@@ -1,4 +1,6 @@
 # config.py
+import os
+
 # Configuraciones de Pantalla (Full HD por defecto para inmersión)
 SCREEN_WIDTH = 1920
 SCREEN_HEIGHT = 1080
@@ -54,3 +56,11 @@ STATE_QUIT = "quit"             # Salir
 
 # Solo estos niveles forman la demo jugable actual
 DEMO_PLAY_STATES = frozenset({STATE_LEVEL_1, STATE_LEVEL_2})
+
+# --- Web (pygbag): Google Speech-to-Text vía servidor Node (carpeta web/) ---
+# Vacío → solo Web Speech API del navegador. Con URL → el juego envía audio al POST /api/transcribe
+# (la clave JSON de Google va solo en el servidor; el navegador no la ve).
+_WEB_STT_FROM_ENV = (os.environ.get("ECHOES_STT_URL", "") or "").strip()
+# Pon aquí la URL si no usas entorno (ej. mismo PC: "http://127.0.0.1:3000/api/transcribe"):
+_WEB_STT_MANUAL = ""
+WEB_SPEECH_TO_TEXT_URL = (_WEB_STT_MANUAL or _WEB_STT_FROM_ENV).strip()

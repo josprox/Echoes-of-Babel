@@ -1,0 +1,19 @@
+{
+  "name": "Echoes of Babel — Voz",
+  "short_name": "EoB Voz",
+  "description": "Aplicación web: comandos de voz alineados al juego, modo navegador o Google Cloud Speech.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050508",
+  "theme_color": "#050508",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

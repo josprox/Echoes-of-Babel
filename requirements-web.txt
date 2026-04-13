@@ -1,0 +1,12 @@
+# Dependencias para empaquetar el juego con pygbag (navegador).
+# Instalación: pip install -r requirements-web.txt
+# Compilar:    build_web.bat   o   python -m pygbag .
+#
+# El juego en escritorio sigue usando requirements.txt (pygame + vosk).
+# pygbag usa pygame-ce en el build WASM; no hace falta instalar pygame-ce en Windows
+# si solo ejecutas build_web.bat (pygbag trae el runtime).
+#
+# Si el build falla por menu_theme.mp3: exporta también menu_theme.ogg (recomendado)
+# o usa build_web.bat (incluye --disable-sound-format-error).
+
+pygbag>=0.9.0

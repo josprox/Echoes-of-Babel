@@ -15,3 +15,9 @@ dist/
 build/
 
 *.exe
+
+web/node_modules/
+web/.vercel
+web/public/game/
+web/*.pem
+**/google-credentials.json

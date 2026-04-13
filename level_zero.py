@@ -9,13 +9,11 @@ import queue
 import json
 import time
 from scenes import Scene, CURRENT_SESSION
+from platform_compat import AUDIO_AVAILABLE
 
-try:
+if AUDIO_AVAILABLE:
     import pyaudio
     from vosk import Model, KaldiRecognizer
-    AUDIO_AVAILABLE = True
-except ImportError:
-    AUDIO_AVAILABLE = False
 
 class LevelZeroScene(Scene):
     def __init__(self, screen):
