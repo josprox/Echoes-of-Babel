@@ -18,6 +18,7 @@ build/
 
 web/node_modules/
 web/.vercel
-web/public/game/
+web/public/game/*.apk
+web/public/game/*.tar.gz
 web/*.pem
 **/google-credentials.json
