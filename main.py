@@ -124,10 +124,10 @@ async def main():
 
     web_user_engaged = False
     web_touch_types = (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.KEYDOWN)
-    if hasattr(pygame, "FINGERDOWN"):
-        web_touch_types = web_touch_types + (pygame.FINGERDOWN,)
-    if hasattr(pygame, "FINGERUP"):
-        web_touch_types = web_touch_types + (pygame.FINGERUP,)
+    for _ft_attr in ("FINGERDOWN", "FINGERUP", "FINGERMOTION"):
+        _ft_val = getattr(pygame, _ft_attr, None)
+        if _ft_val is not None:
+            web_touch_types = web_touch_types + (_ft_val,)
 
     running = True
     while running:

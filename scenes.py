@@ -272,6 +272,80 @@ class Scene:
         self.target_state = new_state
         self.fade_state = "OUT"
     
+    # ---- Touch / mouse → logical coordinate helpers ---- #
+
+    _FINGER_TYPES = set()
+
+    @staticmethod
+    def _init_finger_types():
+        """Cache FINGER* event type ids once (they may not exist on all builds)."""
+        if Scene._FINGER_TYPES:
+            return
+        for attr in ("FINGERDOWN", "FINGERMOTION", "FINGERUP"):
+            val = getattr(pygame, attr, None)
+            if val is not None:
+                Scene._FINGER_TYPES.add(val)
+
+    @staticmethod
+    def _has_finger_events(events):
+        """Pre-scan: True if ANY finger event exists in the list."""
+        Scene._init_finger_types()
+        ft = Scene._FINGER_TYPES
+        if not ft:
+            return False
+        return any(e.type in ft for e in events)
+
+    def _event_to_logical_pos(self, event):
+        """Convert a FINGER* or MOUSE* event to logical surface coordinates
+        (1920×1080).  Returns (lx, ly, finger_id) or None."""
+        lw, lh = config.SCREEN_WIDTH, config.SCREEN_HEIGHT
+        Scene._init_finger_types()
+        if event.type in Scene._FINGER_TYPES:
+            return (event.x * lw, event.y * lh, getattr(event, "finger_id", 0))
+        if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP,
+                          pygame.MOUSEMOTION):
+            if hasattr(event, "pos"):
+                mx, my = event.pos
+            elif hasattr(event, "x"):
+                mx, my = event.x, event.y
+            else:
+                return None
+            try:
+                ws = pygame.display.get_surface()
+                ww, wh = ws.get_size()
+            except Exception:
+                ww, wh = lw, lh
+            lx = mx * lw / max(ww, 1)
+            ly = my * lh / max(wh, 1)
+            return (lx, ly, 0)
+        return None
+
+    def _is_tap_down(self, event):
+        """True for touch-down or left mouse-button-down."""
+        if getattr(pygame, "FINGERDOWN", None) and event.type == pygame.FINGERDOWN:
+            return True
+        if event.type == pygame.MOUSEBUTTONDOWN and getattr(event, "button", 1) == 1:
+            return True
+        return False
+
+    def _is_tap_up(self, event):
+        """True for touch-up or left mouse-button-up."""
+        fu = getattr(pygame, "FINGERUP", None)
+        if fu is not None and event.type == fu:
+            return True
+        if event.type == pygame.MOUSEBUTTONUP and getattr(event, "button", 1) == 1:
+            return True
+        return False
+
+    def _is_drag(self, event):
+        """True for finger-move or mouse-motion while button held."""
+        fm = getattr(pygame, "FINGERMOTION", None)
+        if fm is not None and event.type == fm:
+            return True
+        if event.type == pygame.MOUSEMOTION and getattr(event, "buttons", (0,))[0]:
+            return True
+        return False
+
     def process_events(self, events): pass
     def update(self): pass
     def draw(self): pass
@@ -337,6 +411,8 @@ class BootSequence(Scene):
             if event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
                     self.change_scene(config.STATE_WARNING)
+            elif self._is_tap_down(event):
+                self.change_scene(config.STATE_WARNING)
 
     def update(self):
         self.update_fade()
@@ -452,6 +528,8 @@ class WarningScene(Scene):
             if event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
                     self.command_queue.put("confirmar")
+            elif self._is_tap_down(event):
+                self.command_queue.put("confirmar")
 
     def update(self):
         self.update_atmosphere()
@@ -646,8 +724,25 @@ class MenuScene(Scene):
                     try: p.terminate()
                     except Exception: pass
 
+    def _touch_hit(self, lx, ly, cx, cy, hw=300, hh=40):
+        """True if (lx,ly) is inside a centered rectangle at (cx,cy) ± hw/hh."""
+        return abs(lx - cx) < hw and abs(ly - cy) < hh
+
     def process_events(self, events):
+        cx = config.SCREEN_WIDTH // 2
+        cy = config.SCREEN_HEIGHT // 2
+        skip_mouse = self._has_finger_events(events)
+
         for e in events:
+            # --- Touch / tap (todas las plataformas) ---
+            if skip_mouse and e.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                pass
+            elif self._is_tap_down(e):
+                pos = self._event_to_logical_pos(e)
+                if pos:
+                    lx, ly, _ = pos
+                    self._handle_menu_tap(lx, ly, cx, cy)
+
             if e.type != pygame.KEYDOWN:
                 continue
             k = e.key
@@ -700,6 +795,67 @@ class MenuScene(Scene):
                 if k == pygame.K_1 or k == pygame.K_KP1: self.command_queue.put("ventana")
                 elif k == pygame.K_2 or k == pygame.K_KP2: self.command_queue.put("pantalla completa")
                 elif k == pygame.K_ESCAPE: self.command_queue.put("atrás")
+
+    def _handle_menu_tap(self, lx, ly, cx, cy):
+        """Route a tap at logical coords (lx,ly) to the correct menu command."""
+        if self.menu_state == "title":
+            self.command_queue.put("iniciar")
+
+        elif self.menu_state == "options":
+            if self._touch_hit(lx, ly, cx, cy - 60):
+                self.command_queue.put("nueva partida")
+            elif self._touch_hit(lx, ly, cx, cy + 20):
+                if self.has_saves:
+                    self.command_queue.put("cargar partida")
+            elif self._touch_hit(lx, ly, cx, cy + 100):
+                self.command_queue.put("configuración")
+            elif self._touch_hit(lx, ly, cx, cy + 180):
+                self.command_queue.put("salir")
+
+        elif self.menu_state in ("slot_selection_new", "slot_selection_load"):
+            if self.waiting_confirmation:
+                if ly > cy + 150:
+                    self.command_queue.put("cancelar")
+                else:
+                    self.command_queue.put("confirmar")
+            else:
+                card_w = 300; gap = 20
+                total_w = card_w * 3 + gap * 2
+                sx = cx - total_w // 2
+                for i in range(3):
+                    r = pygame.Rect(sx + i * (card_w + gap), cy - 100, card_w, 200)
+                    if r.collidepoint(int(lx), int(ly)):
+                        self.command_queue.put(["uno", "dos", "tres"][i])
+                        break
+                else:
+                    if ly > cy + 170:
+                        self.command_queue.put("atrás")
+
+        elif self.menu_state == "settings_main":
+            if self._touch_hit(lx, ly, cx, cy - 50):
+                self.command_queue.put("audio")
+            elif self._touch_hit(lx, ly, cx, cy + 50):
+                self.command_queue.put("gráficos")
+            elif self._touch_hit(lx, ly, cx, cy + 150):
+                self.command_queue.put("atrás")
+
+        elif self.menu_state == "settings_audio":
+            if self._touch_hit(lx, ly, cx, cy + 50):
+                self.command_queue.put("prueba")
+            elif self._touch_hit(lx, ly, cx, cy + 150):
+                self.command_queue.put("atrás")
+
+        elif self.menu_state == "settings_audio_test":
+            if self._touch_hit(lx, ly, cx, 550):
+                self.command_queue.put("atrás")
+
+        elif self.menu_state == "settings_graphics":
+            if self._touch_hit(lx, ly, cx, cy - 60):
+                self.command_queue.put("ventana")
+            elif self._touch_hit(lx, ly, cx, cy + 20):
+                self.command_queue.put("pantalla completa")
+            elif self._touch_hit(lx, ly, cx, cy + 200):
+                self.command_queue.put("atrás")
 
     def _update_resolution(self, mode):
         """Cambia el modo de ventana real; la superficie lógica (self.screen) no cambia."""
@@ -1012,6 +1168,8 @@ class DemoEndScene(Scene):
             if e.type == pygame.KEYDOWN and e.key in (
                     pygame.K_RETURN, pygame.K_SPACE, pygame.K_ESCAPE, pygame.K_KP_ENTER):
                 self.change_scene(config.STATE_MENU)
+            elif self._is_tap_down(e):
+                self.change_scene(config.STATE_MENU)
 
     def update(self):
         self.update_fade()
@@ -1083,6 +1241,9 @@ class RetryScene(Scene):
                     except: pass
 
     def process_events(self, events):
+        cx = config.SCREEN_WIDTH // 2
+        cy = config.SCREEN_HEIGHT // 2
+        skip_mouse = self._has_finger_events(events)
         for e in events:
             if e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_UP: self.selected = 0
@@ -1090,6 +1251,19 @@ class RetryScene(Scene):
                 elif e.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
                     if self.selected == 0: self._do_retry()
                     else: self._do_menu()
+            elif skip_mouse and e.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                continue
+            elif self._is_tap_down(e):
+                pos = self._event_to_logical_pos(e)
+                if pos:
+                    lx, ly, _ = pos
+                    if self._touch_hit(lx, ly, cx, cy, 350, 50):
+                        self._do_retry()
+                    elif self._touch_hit(lx, ly, cx, cy + 80, 350, 50):
+                        self._do_menu()
+
+    def _touch_hit(self, lx, ly, cx, cy, hw=300, hh=40):
+        return abs(lx - cx) < hw and abs(ly - cy) < hh
 
     def _do_retry(self):
         import database

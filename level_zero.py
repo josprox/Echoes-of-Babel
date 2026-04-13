@@ -9,7 +9,7 @@ import queue
 import json
 import time
 from scenes import Scene, CURRENT_SESSION
-from platform_compat import AUDIO_AVAILABLE
+from platform_compat import AUDIO_AVAILABLE, IS_WEB, IS_MOBILE
 
 if AUDIO_AVAILABLE:
     import pyaudio
@@ -105,6 +105,19 @@ class LevelZeroScene(Scene):
         self.snd_scream = self._gen_scream()
         self.snd_error = self._gen_beep(150, 0.15, 0.3)
         self.snd_whisper = self._gen_beep(200, 0.5, 0.4)
+
+        # --- Touch controls (mobile web) ---
+        self._touch_move_dir = None
+        self._touch_move_finger = None
+        self._DPAD_CX, self._DPAD_CY, self._DPAD_R = 220, 840, 170
+        self._DPAD_DEAD = 45
+        self._ACT_BTNS = [
+            ("interact", (1480, 800, 200, 120)),
+            ("close",    (1480, 660, 200, 120)),
+        ]
+        self._touch_overlay = None
+        if IS_MOBILE:
+            self._touch_overlay = self._create_touch_overlay_lz()
 
         self._add_dialogue("SISTEMA", "NUEVO OBJETIVO: Escucha la última bitácora en tu Grabadora Personal.", config.TERMINAL_GREEN)
 
@@ -249,7 +262,135 @@ class LevelZeroScene(Scene):
                 "life": 1.0, "color": config.RED_BLOOD
             })
 
+    # ---- Touch controls (mobile web) ---- #
+    def _create_touch_overlay_lz(self):
+        overlay = pygame.Surface((config.SCREEN_WIDTH, config.SCREEN_HEIGHT), pygame.SRCALPHA)
+        cx, cy, r = self._DPAD_CX, self._DPAD_CY, self._DPAD_R
+        tc = config.LIGHT_BLUE
+
+        pygame.draw.circle(overlay, (255, 255, 255, 22), (cx, cy), r)
+        pygame.draw.circle(overlay, (255, 255, 255, 55), (cx, cy), r, 3)
+        sz = 30
+        for _ddx, _ddy, pts in [
+            (0, -1, [(cx, cy - r + 28), (cx - sz, cy - 55), (cx + sz, cy - 55)]),
+            (0,  1, [(cx, cy + r - 28), (cx - sz, cy + 55), (cx + sz, cy + 55)]),
+            (-1, 0, [(cx - r + 28, cy), (cx - 55, cy - sz), (cx - 55, cy + sz)]),
+            ( 1, 0, [(cx + r - 28, cy), (cx + 55, cy - sz), (cx + 55, cy + sz)]),
+        ]:
+            pygame.draw.polygon(overlay, (*tc, 90), pts)
+
+        try:
+            btn_font = pygame.font.Font(None, 40)
+        except Exception:
+            btn_font = self.font_small
+        labels = {"interact": "INTERACTUAR", "close": "CERRAR"}
+        for name, rect_def in self._ACT_BTNS:
+            br = pygame.Rect(*rect_def)
+            pygame.draw.rect(overlay, (255, 255, 255, 22), br, border_radius=14)
+            pygame.draw.rect(overlay, (255, 255, 255, 55), br, 2, border_radius=14)
+            txt = btn_font.render(labels.get(name, name), True, tc)
+            overlay.blit(txt, (br.centerx - txt.get_width() // 2,
+                               br.centery - txt.get_height() // 2))
+        return overlay
+
+    def _lz_on_touch_down(self, lx, ly, finger_id):
+        dx = lx - self._DPAD_CX
+        dy = ly - self._DPAD_CY
+        dist = (dx * dx + dy * dy) ** 0.5
+        if dist < self._DPAD_R:
+            self._touch_move_finger = finger_id
+            if dist < self._DPAD_DEAD:
+                self._touch_move_dir = None
+            elif abs(dx) > abs(dy):
+                self._touch_move_dir = (1 if dx > 0 else -1, 0)
+            else:
+                self._touch_move_dir = (0, 1 if dy > 0 else -1)
+            return
+        for name, rect_def in self._ACT_BTNS:
+            br = pygame.Rect(*rect_def)
+            if br.collidepoint(int(lx), int(ly)):
+                if name == "interact":
+                    self._touch_interact()
+                elif name == "close":
+                    self._touch_close()
+                return
+
+    def _lz_on_touch_move(self, lx, ly, finger_id):
+        if finger_id != self._touch_move_finger:
+            return
+        dx = lx - self._DPAD_CX
+        dy = ly - self._DPAD_CY
+        dist = (dx * dx + dy * dy) ** 0.5
+        if dist < self._DPAD_DEAD:
+            self._touch_move_dir = None
+        elif abs(dx) > abs(dy):
+            self._touch_move_dir = (1 if dx > 0 else -1, 0)
+        else:
+            self._touch_move_dir = (0, 1 if dy > 0 else -1)
+
+    def _lz_on_touch_up(self, finger_id):
+        if finger_id == self._touch_move_finger:
+            self._touch_move_finger = None
+            self._touch_move_dir = None
+
+    def _touch_interact(self):
+        """Simulates pressing E / SPACE / ENTER depending on context."""
+        if self.reading_note:
+            self.reading_note = None
+            self.snd_pickup.play()
+            self._trigger_pending_story()
+            return
+        if self.current_dialogue:
+            return
+        if self.phase == "EXPLORE" and self.near_interactable:
+            evt = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, unicode="e")
+            pygame.event.post(evt)
+        elif self.phase == "SURGERY_START":
+            evt = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, unicode="a")
+            pygame.event.post(evt)
+        elif self.phase == "SURGERY_A_DONE":
+            evt = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c, unicode="c")
+            pygame.event.post(evt)
+
+    def _touch_close(self):
+        """Simulates pressing ESC."""
+        if self.reading_note:
+            self.reading_note = None
+            self.snd_pickup.play()
+            self._trigger_pending_story()
+        else:
+            self.change_scene(config.STATE_WARNING)
+
+    def _draw_touch_controls_lz(self):
+        if not IS_MOBILE or self._touch_overlay is None:
+            return
+        self.screen.blit(self._touch_overlay, (0, 0))
+        if self._touch_move_dir is not None:
+            ddx, ddy = self._touch_move_dir
+            hx = self._DPAD_CX + ddx * 85
+            hy = self._DPAD_CY + ddy * 85
+            hs = pygame.Surface((86, 86), pygame.SRCALPHA)
+            pygame.draw.circle(hs, (*config.LIGHT_BLUE, 75), (43, 43), 42)
+            self.screen.blit(hs, (int(hx) - 43, int(hy) - 43))
+
     def process_events(self, events):
+        # --- Touch input (todas las plataformas) ---
+        skip_mouse = self._has_finger_events(events)
+        for event in events:
+            if skip_mouse and event.type in (
+                    pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP,
+                    pygame.MOUSEMOTION):
+                continue
+            pos = self._event_to_logical_pos(event)
+            if pos is not None:
+                lx, ly, fid = pos
+                if self._is_tap_down(event):
+                    self._lz_on_touch_down(lx, ly, fid)
+                elif self._is_drag(event):
+                    self._lz_on_touch_move(lx, ly, fid)
+                elif self._is_tap_up(event):
+                    self._lz_on_touch_up(fid)
+
         for event in events:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
@@ -518,10 +659,15 @@ class LevelZeroScene(Scene):
             keys = pygame.key.get_pressed()
             dx, dy = 0, 0
             if not self.current_dialogue:
-                if keys[pygame.K_w] or keys[pygame.K_UP]: dy -= self.player_speed
-                if keys[pygame.K_s] or keys[pygame.K_DOWN]: dy += self.player_speed
-                if keys[pygame.K_a] or keys[pygame.K_LEFT]: dx -= self.player_speed
-                if keys[pygame.K_d] or keys[pygame.K_RIGHT]: dx += self.player_speed
+                if self._touch_move_dir is not None:
+                    tdx, tdy = self._touch_move_dir
+                    dx = tdx * self.player_speed
+                    dy = tdy * self.player_speed
+                else:
+                    if keys[pygame.K_w] or keys[pygame.K_UP]: dy -= self.player_speed
+                    if keys[pygame.K_s] or keys[pygame.K_DOWN]: dy += self.player_speed
+                    if keys[pygame.K_a] or keys[pygame.K_LEFT]: dx -= self.player_speed
+                    if keys[pygame.K_d] or keys[pygame.K_RIGHT]: dx += self.player_speed
             
             nx = self.player_x + dx
             ny = self.player_y + dy
@@ -637,6 +783,7 @@ class LevelZeroScene(Scene):
                 dark.set_alpha(min(255, int(self.blackout_alpha)))
                 self.screen.blit(dark, (0, 0))
 
+        self._draw_touch_controls_lz()
         self.draw_fade()
 
     def _draw_room(self, sx, sy):

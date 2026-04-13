@@ -18,7 +18,7 @@ import queue
 import threading
 import time
 import json
-from platform_compat import AUDIO_AVAILABLE
+from platform_compat import AUDIO_AVAILABLE, IS_WEB, IS_MOBILE
 from scenes import Scene, CURRENT_SESSION
 
 if AUDIO_AVAILABLE:
@@ -108,6 +108,8 @@ class LevelFourScene(Scene):
 
     # ------------------------------------------------------------------ #
     def process_events(self, events):
+        cx = config.SCREEN_WIDTH // 2
+        skip_mouse = self._has_finger_events(events)
         for event in events:
             if event.type == pygame.KEYDOWN:
                 if self.phase == "CHOICE":
@@ -125,7 +127,23 @@ class LevelFourScene(Scene):
                             self.change_scene(config.STATE_MENU)
                 elif self.phase == "DESCENT":
                     if event.key in (pygame.K_RETURN, pygame.K_SPACE):
-                        # Avanzar líneas de descenso rápido
+                        self.descent_timer = 999
+            elif skip_mouse and event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                continue
+            elif self._is_tap_down(event):
+                pos = self._event_to_logical_pos(event)
+                if pos:
+                    lx, ly, _ = pos
+                    if self.phase == "CHOICE":
+                        if lx < cx:
+                            self.command_queue.put("sombra")
+                        else:
+                            self.command_queue.put("elena")
+                    elif self.phase in ("ENDING_SHADOW", "ENDING_ELENA"):
+                        if self.end_timer > 180:
+                            self.audio_running = False
+                            self.change_scene(config.STATE_MENU)
+                    elif self.phase == "DESCENT":
                         self.descent_timer = 999
 
     # ------------------------------------------------------------------ #

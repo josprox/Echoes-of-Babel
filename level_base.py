@@ -249,11 +249,12 @@ class BaseLevelScene(Scene):
             self.audio_running = True
             threading.Thread(target=self._listener, daemon=True).start()
 
-        # Controles táctiles (móvil)
+        # Controles táctiles (el overlay visual solo se crea en móvil,
+        # pero los eventos se procesan en cualquier plataforma)
         self._touch_move_dir = None
         self._touch_move_finger = None
         self._touch_overlay = None
-        if IS_WEB and IS_MOBILE:
+        if IS_MOBILE:
             self._touch_overlay = self._create_touch_overlay()
 
         # Punto de control inicial
@@ -357,7 +358,7 @@ class BaseLevelScene(Scene):
                 self.player.stop()
 
     def _draw_touch_controls(self):
-        if not (IS_WEB and IS_MOBILE) or self._touch_overlay is None:
+        if not IS_MOBILE or self._touch_overlay is None:
             return
         self.screen.blit(self._touch_overlay, (0, 0))
         if self._touch_move_dir is not None:
@@ -661,19 +662,23 @@ class BaseLevelScene(Scene):
     # ------------------------------------------------------------------ #
 
     def process_events(self, events):
-        # --- Touch input (mobile web) ---
-        if IS_WEB and IS_MOBILE:
-            for event in events:
-                if hasattr(pygame, "FINGERDOWN") and event.type == pygame.FINGERDOWN:
-                    lx = event.x * config.SCREEN_WIDTH
-                    ly = event.y * config.SCREEN_HEIGHT
-                    self._on_touch_down(lx, ly, getattr(event, "finger_id", 0))
-                elif hasattr(pygame, "FINGERMOTION") and event.type == pygame.FINGERMOTION:
-                    lx = event.x * config.SCREEN_WIDTH
-                    ly = event.y * config.SCREEN_HEIGHT
-                    self._on_touch_move(lx, ly, getattr(event, "finger_id", 0))
-                elif hasattr(pygame, "FINGERUP") and event.type == pygame.FINGERUP:
-                    self._on_touch_up(getattr(event, "finger_id", 0))
+        # --- Touch input (todas las plataformas) ---
+        skip_mouse = self._has_finger_events(events)
+        for event in events:
+            if skip_mouse and event.type in (
+                    pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP,
+                    pygame.MOUSEMOTION):
+                continue
+            pos = self._event_to_logical_pos(event)
+            if pos is None:
+                continue
+            lx, ly, fid = pos
+            if self._is_tap_down(event):
+                self._on_touch_down(lx, ly, fid)
+            elif self._is_drag(event):
+                self._on_touch_move(lx, ly, fid)
+            elif self._is_tap_up(event):
+                self._on_touch_up(fid)
 
         # Prioridad de movimiento: voz crucero > d-pad táctil > teclado
         keys = pygame.key.get_pressed()
